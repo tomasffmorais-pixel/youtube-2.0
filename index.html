@@ -136,7 +136,7 @@
   </main>
 
   <footer>
-    A pesquisa usa instâncias públicas do Invidious. Os vídeos são reproduzidos num leitor incorporado nesta página; a disponibilidade depende do vídeo e das regras da plataforma de origem.
+    A pesquisa e a reprodução usam um leitor incorporado de uma instância pública alternativa. A disponibilidade depende do vídeo e do serviço público utilizado.
   </footer>
 
   <script>
@@ -202,7 +202,7 @@
         const match = thumbs.find(item => String(item.quality || '').toLowerCase().includes(quality));
         if (match?.url) return match.url;
       }
-      return thumbs[0]?.url || 'https://i.ytimg.com/vi/' + encodeURIComponent(video.videoId) + '/hqdefault.jpg';
+      return thumbs[0]?.url || activeInstance + '/vi/' + encodeURIComponent(video.videoId) + '/hqdefault.jpg';
     }
 
     async function fetchFromInstances(query, page, controller) {
@@ -269,7 +269,7 @@
         setStatus('Este vídeo não tem um identificador válido.', 'error');
         return;
       }
-      player.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1';
+      player.src = activeInstance + '/embed/' + encodeURIComponent(id) + '?autoplay=1';
       nowTitle.textContent = video.title || 'A reproduzir';
       nowAuthor.textContent = video.author || '';
       nowStats.textContent = formatCount(video.viewCount);
