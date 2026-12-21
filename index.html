@@ -208,6 +208,7 @@
 
     let currentQuery = '';
     let currentPage = 1;
+    let lastSearchPage = 1;
     let activeController = null;
     let activeInstance = INSTANCES[0];
     let pageMode = 'search';
@@ -458,6 +459,7 @@
       if (activeController) activeController.abort();
       pageMode = 'search';
       currentChannelId = '';
+      currentPage = lastSearchPage;
       channelPanel.classList.remove('visible');
       hero.hidden = false;
       chips.hidden = false;
@@ -495,6 +497,7 @@
       const controller = activeController;
       currentQuery = cleanQuery;
       currentPage = page;
+      lastSearchPage = page;
       input.value = cleanQuery;
       searchButton.disabled = true;
       searchButton.textContent = 'A pesquisar…';
@@ -540,9 +543,15 @@
     });
 
     previousPage.addEventListener('click', () => {
-      if (currentPage > 1) search(currentQuery, currentPage - 1);
+      if (currentPage <= 1) return;
+      if (pageMode === 'channel') openChannel(currentChannelId, currentPage - 1);
+      else search(currentQuery, currentPage - 1);
     });
-    nextPage.addEventListener('click', () => search(currentQuery, currentPage + 1));
+    nextPage.addEventListener('click', () => {
+      if (pageMode === 'channel') openChannel(currentChannelId, currentPage + 1);
+      else if (currentQuery) search(currentQuery, currentPage + 1);
+    });
+    channelBack.addEventListener('click', returnToSearchResults);
 
     document.getElementById('close-player').addEventListener('click', () => {
       player.src = '';
