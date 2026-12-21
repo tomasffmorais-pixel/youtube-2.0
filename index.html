@@ -296,20 +296,17 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
         const avatarUrl = getChannelAvatar(video);
         const isLive = Boolean(video.liveNow);
         const isUpcoming = Boolean(video.isUpcoming);
-        const isLiveItem = Boolean(video.liveListing || video.liveState === 'stream');
         const badge = isLive
           ? '<span class="live-badge">● AO VIVO</span>'
           : isUpcoming
             ? '<span class="live-badge upcoming">AGENDADA</span>'
-            : isLiveItem
-              ? '<span class="live-badge stream">TRANSMISSÃO</span>'
-              : (Number(video.lengthSeconds) > 0
-                ? '<span class="duration">' + escapeHTML(formatDuration(video.lengthSeconds)) + '</span>'
-                : '');
+            : (Number(video.lengthSeconds) > 0
+              ? '<span class="duration">' + escapeHTML(formatDuration(video.lengthSeconds)) + '</span>'
+              : '');
         const openButton = document.createElement('button');
         openButton.type = 'button';
         openButton.className = 'video-open';
-        openButton.setAttribute('aria-label', (isLive || isUpcoming || isLiveItem ? 'Ver transmissão ' : 'Reproduzir ') + (video.title || 'vídeo'));
+        openButton.setAttribute('aria-label', (isLive || isUpcoming ? 'Ver transmissão ' : 'Reproduzir ') + (video.title || 'vídeo'));
         openButton.innerHTML =
           '<div class="thumb-wrap"><img class="thumb" loading="lazy" src="' + thumbnail + '" alt="" referrerpolicy="no-referrer">' + badge + '</div>' +
           '<div class="video-info"><div class="video-copy" style="padding-left:2px">' +
@@ -476,20 +473,19 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       }
       const isLive = Boolean(video.liveNow);
       const isUpcoming = Boolean(video.isUpcoming);
-      const isLiveItem = Boolean(video.liveListing || video.liveState === 'stream');
       nowTitle.textContent = isLive
         ? 'Em direto: ' + (video.title || 'Transmissão')
         : isUpcoming
           ? 'Transmissão agendada: ' + (video.title || 'Live')
           : video.title || 'A reproduzir';
 
-      playerState.hidden = !(isLive || isUpcoming || isLiveItem);
-      playerState.className = 'player-state' + (isUpcoming ? ' upcoming' : (!isLive && isLiveItem ? ' stream' : ''));
+      playerState.hidden = !(isLive || isUpcoming);
+      playerState.className = 'player-state' + (isUpcoming ? ' upcoming' : '');
       playerState.textContent = isLive
         ? '● AO VIVO'
         : isUpcoming
           ? 'TRANSMISSÃO AGENDADA'
-          : isLiveItem ? 'TRANSMISSÃO' : '';
+          : '';
 
       const channelId = getChannelId(video);
       playerChannel.textContent = video.author || 'Abrir canal';
@@ -500,7 +496,7 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
         : (isLive ? 'A transmissão está marcada como em direto. ' : '') + formatCount(video.viewCount);
 
       const autoplay = isUpcoming ? '0' : '1';
-      player.title = (isLive || isUpcoming || isLiveItem ? 'Transmissão: ' : 'Vídeo: ') + (video.title || '');
+      player.title = (isLive || isUpcoming ? 'Transmissão: ' : 'Vídeo: ') + (video.title || '');
       player.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) +
         '?autoplay=' + autoplay + '&controls=1&rel=0&playsinline=1';
       playerSection.classList.add('visible');
@@ -509,9 +505,7 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
         ? 'A transmissão está agendada. O leitor incorporado mostra a página da live até começar.'
         : isLive
           ? 'A ligar à transmissão em direto no leitor do PlayHub…'
-          : isLiveItem
-            ? 'A abrir a transmissão no leitor incorporado do PlayHub…'
-            : 'Vídeo aberto no leitor incorporado do PlayHub.',
+          : 'Vídeo aberto no leitor incorporado do PlayHub.',
         'success');
     }
 
