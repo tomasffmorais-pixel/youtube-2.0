@@ -31,6 +31,7 @@ button,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-vis
 .now-playing{padding:8px 2px}.now-playing h2{margin:0 0 8px;font-size:19px;line-height:1.35}.now-playing p{margin:5px 0;color:var(--muted)}.close-player{margin-top:14px;border:0;border-radius:20px;padding:9px 16px;background:#303030;color:var(--text);font-weight:600}.close-player:hover{background:#424242}
 .live-chat-panel{display:flex;min-width:0;flex-direction:column;overflow:hidden;border:1px solid #383838;border-radius:12px;background:#111}.live-chat-panel[hidden]{display:none}.live-chat-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid #303030}.live-chat-header h3{margin:0;font-size:15px}.live-chat-header p{margin:2px 0 0;color:#999;font-size:11px}.live-chat-dot{display:inline-flex;align-items:center;gap:6px;color:#ff7373;font-size:11px;font-weight:800}.live-chat-dot:before{content:"";width:7px;height:7px;border-radius:50%;background:#ff3048;box-shadow:0 0 10px #ff3048}.live-chat-frame{display:block;width:100%;height:520px;min-height:360px;border:0;background:#111}.live-chat-note{margin:0;padding:12px 14px;border-top:1px solid #303030;color:#bbb;font-size:12px;line-height:1.5}.live-chat-note a{color:#fff;text-decoration:underline}
 .section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:19px 0 17px}.section-heading h2{margin:0;font-size:20px;font-weight:750}
+.history-panel{display:none;margin:0 0 20px;padding:17px;background:#181818;border:1px solid #303030;border-radius:14px}.history-panel.visible{display:block}.history-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.history-heading h2{margin:0;font-size:17px}.history-clear{flex:0 0 auto;padding:7px 12px;border:1px solid #414141;border-radius:18px;background:#252525;color:#eee;font-size:12px;font-weight:600}.history-clear:hover{background:#383838}.history-search-list{display:grid;gap:7px}.history-search-row{display:flex;align-items:center;gap:9px;min-width:0}.history-search-open{display:flex;flex:1;align-items:center;gap:12px;min-width:0;padding:10px 12px;border:0;border-radius:9px;background:#242424;color:#eee;text-align:left}.history-search-open:hover{background:#333}.history-search-icon{flex:0 0 auto;font-size:17px;color:#aaa}.history-search-copy{display:grid;min-width:0;gap:2px}.history-search-query{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}.history-search-date{color:#999;font-size:11px}.history-search-remove{flex:0 0 34px;width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:#aaa;font-size:17px}.history-search-remove:hover{background:#333;color:#fff}.history-empty{padding:14px;border:1px dashed #414141;border-radius:10px;color:#aaa;font-size:13px}.history-heading-actions{display:flex;align-items:center;gap:12px;min-width:0}.history-heading-actions .video-meta{white-space:nowrap}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 18px}.video-card{min-width:0;text-align:left;color:inherit}.video-open{display:block;width:100%;padding:0;border:0;text-align:left;color:inherit;background:transparent}.video-open:focus-visible,.channel-link:focus-visible,.video-avatar:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:11px}
 .thumb-wrap{position:relative;overflow:hidden;width:100%;aspect-ratio:16/9;border-radius:12px;background:#242424}.thumb{display:block;width:100%;height:100%;object-fit:cover;transition:transform .22s ease}.video-open:hover .thumb{transform:scale(1.035)}
 .duration{position:absolute;right:7px;bottom:7px;border-radius:4px;padding:2px 5px;background:rgba(0,0,0,.84);color:#fff;font-size:11px;font-weight:700}
@@ -73,6 +74,7 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
     <aside class="sidebar" id="sidebar" aria-label="Menu principal">
       <nav class="side-nav">
         <button class="side-item active" type="button" id="side-home"><span class="side-icon">⌂</span><span>Início</span></button>
+        <button class="side-item" type="button" id="side-history"><span class="side-icon">◷</span><span>Histórico</span></button>
         <button class="side-item" type="button" data-query="vídeos populares"><span class="side-icon">▤</span><span>Explorar</span></button>
         <button class="side-item" type="button" data-query="música nova"><span class="side-icon">♫</span><span>Música</span></button>
         <button class="side-item" type="button" data-query="jogos gaming"><span class="side-icon">🎮</span><span>Jogos</span></button>
@@ -148,10 +150,21 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       </div>
     </section>
 
+    <section class="history-panel" id="history-panel" aria-label="Histórico de pesquisas">
+      <div class="history-heading">
+        <h2>Pesquisas recentes</h2>
+        <button type="button" class="history-clear" id="clear-search-history">Limpar pesquisas</button>
+      </div>
+      <div class="history-search-list" id="history-search-list"></div>
+    </section>
+
     <div id="status" class="status" role="status" aria-live="polite">Escreve o que procuras ou escolhe uma sugestão para começar.</div>
     <div class="section-heading">
       <h2 id="results-title">Vídeos</h2>
-      <span id="results-count" class="video-meta"></span>
+      <div class="history-heading-actions">
+        <span id="results-count" class="video-meta"></span>
+        <button type="button" class="history-clear" id="clear-watch-history" hidden>Limpar vídeos</button>
+      </div>
     </div>
     <section class="grid" id="results" aria-label="Resultados da pesquisa"></section>
     <nav class="pagination" id="pagination" aria-label="Paginação" hidden>
@@ -204,6 +217,11 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
     const appLayout = document.getElementById('app-layout');
     const menuToggle = document.getElementById('menu-toggle');
     const sideHome = document.getElementById('side-home');
+    const sideHistory = document.getElementById('side-history');
+    const historyPanel = document.getElementById('history-panel');
+    const historySearchList = document.getElementById('history-search-list');
+    const clearSearchHistoryButton = document.getElementById('clear-search-history');
+    const clearWatchHistoryButton = document.getElementById('clear-watch-history');
     const focusSearch = document.getElementById('focus-search');
     const hero = document.querySelector('.hero');
     const chips = document.querySelector('.chips');
@@ -222,6 +240,159 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
     function setStatus(message, kind = '') {
       statusBox.textContent = message;
       statusBox.className = 'status' + (kind ? ' ' + kind : '');
+    }
+
+    const SEARCH_HISTORY_KEY = 'playhub.searchHistory.v1';
+    const WATCH_HISTORY_KEY = 'playhub.watchHistory.v1';
+    const MAX_SEARCH_HISTORY = 30;
+    const MAX_WATCH_HISTORY = 50;
+
+    function readLocalHistory(key) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(value) ? value : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function writeLocalHistory(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch {
+        setStatus('O histórico não pôde ser guardado neste navegador.', 'error');
+        return false;
+      }
+    }
+
+    function recordSearch(query) {
+      const cleanQuery = String(query || '').trim().slice(0, 180);
+      if (!cleanQuery) return;
+      const history = readLocalHistory(SEARCH_HISTORY_KEY)
+        .filter(item => item && String(item.query || '').toLocaleLowerCase('pt-PT') !== cleanQuery.toLocaleLowerCase('pt-PT'));
+      history.unshift({ query: cleanQuery, searchedAt: new Date().toISOString() });
+      writeLocalHistory(SEARCH_HISTORY_KEY, history.slice(0, MAX_SEARCH_HISTORY));
+    }
+
+    function recordWatchedVideo(video) {
+      const videoId = String(video && video.videoId || '');
+      if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return;
+      const safeThumbs = items => (Array.isArray(items) ? items : [])
+        .filter(item => item && typeof item.url === 'string' && item.url.startsWith('https://'))
+        .slice(0, 4)
+        .map(item => ({ quality: String(item.quality || ''), url: item.url }));
+      const entry = {
+        videoId,
+        title: String(video.title || 'Vídeo sem título').slice(0, 250),
+        author: String(video.author || '').slice(0, 120),
+        authorId: String(video.authorId || ''),
+        authorUrl: String(video.authorUrl || ''),
+        videoThumbnails: safeThumbs(video.videoThumbnails),
+        authorThumbnails: safeThumbs(video.authorThumbnails),
+        viewCount: Number(video.viewCount || 0),
+        publishedText: String(video.publishedText || '').slice(0, 100),
+        lengthSeconds: Number(video.lengthSeconds || 0),
+        liveNow: Boolean(video.liveNow),
+        isUpcoming: Boolean(video.isUpcoming),
+        isPremiere: Boolean(video.isPremiere),
+        watchedAt: new Date().toISOString()
+      };
+      const history = readLocalHistory(WATCH_HISTORY_KEY).filter(item => item && item.videoId !== videoId);
+      history.unshift(entry);
+      writeLocalHistory(WATCH_HISTORY_KEY, history.slice(0, MAX_WATCH_HISTORY));
+    }
+
+    function formatHistoryDate(value) {
+      const date = new Date(value);
+      if (!Number.isFinite(date.getTime())) return '';
+      return date.toLocaleString('pt-PT', {
+        day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'
+      });
+    }
+
+    function renderSearchHistory() {
+      const history = readLocalHistory(SEARCH_HISTORY_KEY);
+      historySearchList.replaceChildren();
+      if (!history.length) {
+        const empty = document.createElement('div');
+        empty.className = 'history-empty';
+        empty.textContent = 'Ainda não fizeste pesquisas neste navegador.';
+        historySearchList.appendChild(empty);
+        return;
+      }
+
+      history.forEach(item => {
+        if (!item || !item.query) return;
+        const row = document.createElement('div');
+        row.className = 'history-search-row';
+
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'history-search-open';
+        const icon = document.createElement('span');
+        icon.className = 'history-search-icon';
+        icon.textContent = '⌕';
+        const copy = document.createElement('span');
+        copy.className = 'history-search-copy';
+        const query = document.createElement('span');
+        query.className = 'history-search-query';
+        query.textContent = item.query;
+        const date = document.createElement('span');
+        date.className = 'history-search-date';
+        date.textContent = formatHistoryDate(item.searchedAt);
+        copy.append(query, date);
+        open.append(icon, copy);
+        open.addEventListener('click', () => search(item.query, 1));
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'history-search-remove';
+        remove.setAttribute('aria-label', 'Remover pesquisa ' + item.query);
+        remove.title = 'Remover pesquisa';
+        remove.textContent = '×';
+        remove.addEventListener('click', () => {
+          const updated = readLocalHistory(SEARCH_HISTORY_KEY)
+            .filter(entry => entry && entry.query !== item.query);
+          writeLocalHistory(SEARCH_HISTORY_KEY, updated);
+          renderSearchHistory();
+        });
+
+        row.append(open, remove);
+        historySearchList.appendChild(row);
+      });
+    }
+
+    function showHistory() {
+      if (activeController) activeController.abort();
+      pageMode = 'history';
+      currentChannelId = '';
+      currentChannelType = 'videos';
+      channelPanel.classList.remove('visible');
+      hero.hidden = true;
+      chips.hidden = true;
+      historyPanel.classList.add('visible');
+      sideHistory.classList.add('active');
+      sideHome.classList.remove('active');
+      resultsTitle.textContent = 'Vídeos vistos';
+      const watched = readLocalHistory(WATCH_HISTORY_KEY)
+        .filter(item => item && /^[a-zA-Z0-9_-]{11}$/.test(String(item.videoId || '')));
+      clearWatchHistoryButton.hidden = watched.length === 0;
+      clearSearchHistoryButton.disabled = readLocalHistory(SEARCH_HISTORY_KEY).length === 0;
+      resultsCount.textContent = watched.length ? watched.length + ' vídeos no histórico' : '';
+      renderSearchHistory();
+      if (watched.length) {
+        renderVideos(watched);
+      } else {
+        results.replaceChildren();
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'Ainda não viste vídeos neste navegador.';
+        results.appendChild(empty);
+      }
+      pagination.hidden = true;
+      setStatus('O teu histórico fica guardado apenas neste navegador.');
+      window.scrollTo({ top:0, behavior:'smooth' });
     }
 
     function escapeHTML(value) {
@@ -393,6 +564,10 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       currentChannelType = type;
       currentPage = page;
       pageMode = 'channel';
+      historyPanel.classList.remove('visible');
+      sideHistory.classList.remove('active');
+      sideHome.classList.remove('active');
+      clearWatchHistoryButton.hidden = true;
       channelPanel.classList.add('visible');
       hero.hidden = true;
       chips.hidden = true;
@@ -468,6 +643,10 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       currentChannelId = '';
       currentChannelType = 'videos';
       currentPage = lastSearchPage;
+      historyPanel.classList.remove('visible');
+      sideHistory.classList.remove('active');
+      sideHome.classList.add('active');
+      clearWatchHistoryButton.hidden = true;
       channelPanel.classList.remove('visible');
       hero.hidden = false;
       chips.hidden = false;
@@ -486,6 +665,7 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
         setStatus('Este vídeo não tem um identificador válido.', 'error');
         return;
       }
+      recordWatchedVideo(video);
       const isLive = Boolean(video.liveNow);
       const isUpcoming = Boolean(video.isUpcoming);
       nowTitle.textContent = isLive
@@ -542,6 +722,10 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
     async function search(query, page = 1) {
       const cleanQuery = String(query || '').trim();
       if (!cleanQuery) return;
+      historyPanel.classList.remove('visible');
+      sideHistory.classList.remove('active');
+      sideHome.classList.add('active');
+      clearWatchHistoryButton.hidden = true;
       if (activeController) activeController.abort();
       activeController = new AbortController();
       const controller = activeController;
@@ -565,6 +749,7 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
         const searchResult = await fetchFromInstances(cleanQuery, page, controller);
         if (controller.signal.aborted) return;
         const videos = searchResult.videos;
+        if (page === 1) recordSearch(cleanQuery);
         lastSearchVideos = videos;
         lastSearchHasNext = searchResult.hasNext;
         renderVideos(videos);
@@ -590,6 +775,24 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       menuToggle.setAttribute('aria-expanded', String(!collapsed));
     });
     sideHome.addEventListener('click', () => document.getElementById('home-link').click());
+    sideHistory.addEventListener('click', showHistory);
+    clearSearchHistoryButton.addEventListener('click', () => {
+      writeLocalHistory(SEARCH_HISTORY_KEY, []);
+      renderSearchHistory();
+      clearSearchHistoryButton.disabled = true;
+      setStatus('Histórico de pesquisas limpo.');
+    });
+    clearWatchHistoryButton.addEventListener('click', () => {
+      writeLocalHistory(WATCH_HISTORY_KEY, []);
+      results.replaceChildren();
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Ainda não viste vídeos neste navegador.';
+      results.appendChild(empty);
+      resultsCount.textContent = '';
+      clearWatchHistoryButton.hidden = true;
+      setStatus('Histórico de vídeos limpo.');
+    });
     focusSearch.addEventListener('click', () => input.focus());
 
     form.addEventListener('submit', event => {
@@ -633,6 +836,10 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       currentQuery = '';
       lastSearchVideos = [];
       lastSearchHasNext = false;
+      historyPanel.classList.remove('visible');
+      sideHistory.classList.remove('active');
+      sideHome.classList.add('active');
+      clearWatchHistoryButton.hidden = true;
       channelPanel.classList.remove('visible');
       hero.hidden = false;
       chips.hidden = false;
