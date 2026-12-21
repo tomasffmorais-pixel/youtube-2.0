@@ -33,7 +33,7 @@ async function getYouTube() {
     youtubePromise = (async () => {
       const library = await import('youtubei.js');
       return library.Innertube.create({
-        lang: 'pt-PT', location: 'PT', enable_safety_mode: false,
+        lang: 'pt-PT', location: 'PT', enable_safety_mode: true,
         retrieve_player: false, generate_session_locally: true, enable_session_cache: true
       });
     })().catch(error => { youtubePromise = null; throw error; });
@@ -71,9 +71,9 @@ function firstText(...values) {
   }
   return '';
 }
-function normalizeVideo(video, channelFallback = {}) {
+function normalizeVideo(video, channelFallback = {}, channelType = 'videos') {
   if (!video) return null;
-  const videoId = String(video.video_id || video.id || video.content_id || '');
+  const videoId = String(video.video_id || video.id || video.content_id || video.endpoint?.payload?.videoId || '');
   if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
   const author = video.author && typeof video.author === 'object' ? video.author : {};
   const metadata = video.metadata || {};
@@ -82,27 +82,27 @@ function normalizeVideo(video, channelFallback = {}) {
   const authorThumbnails = Array.isArray(author.thumbnails) ? author.thumbnails :
     (Array.isArray(channelFallback.authorThumbnails) ? channelFallback.authorThumbnails : []);
   const durationValue = video.duration && Number(video.duration.seconds || 0);
-  const title = firstText(video.title, metadata.title, video.headline);
+  const title = firstText(video.title, metadata.title, video.headline, video.accessibility?.accessibilityData?.label);
   const authorName = firstText(author.name, video.author, video.author_name, channelFallback.name);
   const authorId = String(author.id || video.author_id || video.channel_id || channelFallback.id || '');
-  const rawDuration = firstText(video.duration, ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => x.badges || []).map(x => x.text) : []));
+  const rawDuration = firstText(video.duration?.text, video.duration, ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => x.badges || []).map(x => x.text) : []));
   const parsedDuration = rawDuration.match(/^(?:(\\d+):)?(\\d{1,2}):(\\d{2})$/);
   const secondsFromText = parsedDuration ? (Number(parsedDuration[1] || 0) * 3600 + Number(parsedDuration[2]) * 60 + Number(parsedDuration[3])) : 0;
   return {
-    type: 'video', title: title || 'Vídeo sem título', videoId,
+    type: 'video', contentType: channelType, title: title || 'Vídeo sem título', videoId,
     author: authorName, authorId,
     authorUrl: String(author.url || (authorId ? '/channel/' + authorId : '')),
     authorThumbnails: authorThumbnails.map(item => ({ url: item.url })).filter(item => item.url),
     videoThumbnails: thumbnails.map(item => ({ quality: Number(item.width || 0) >= 1280 ? 'maxres' : Number(item.width || 0) >= 640 ? 'high' : 'medium', url: item.url })).filter(item => item.url),
     description: firstText(video.description, metadata.description) || '',
-    viewCount: parseCount(video.view_count || video.short_view_count || metadata.view_count),
+    viewCount: parseCount(video.view_count || video.short_view_count || video.views || metadata.view_count),
     publishedText: firstText(video.published, video.published_time, video.publishedText),
     lengthSeconds: Number.isFinite(durationValue) && durationValue > 0 ? durationValue : secondsFromText,
-    liveNow: Boolean(video.is_live || video.is_upcoming)
+    liveNow: channelType === 'live' || Boolean(video.is_live || video.is_upcoming)
   };
 }
-function normalizeVideos(nodes, channelFallback = {}) {
-  return Array.from(nodes || []).map(video => normalizeVideo(video, channelFallback)).filter(Boolean);
+function normalizeVideos(nodes, channelFallback = {}, channelType = 'videos') {
+  return Array.from(nodes || []).map(video => normalizeVideo(video, channelFallback, channelType)).filter(Boolean);
 }
 function trimSessions(map, maxEntries = 50) {
   while (map.size > maxEntries) map.delete(map.keys().next().value);
@@ -117,7 +117,12 @@ function mapChannel(channel) {
     author: String(name), name: String(name), subCount: parseCount(metadata.subscriber_count || header.subscriber_count || channel.subscriber_count),
     description: String(metadata.description || ''),
     authorThumbnails: Array.from(avatarList).map(item => ({ url: item.url })).filter(item => item.url),
-    verified: false, bannerUrl: ''
+    verified: false, bannerUrl: '',
+    tabs: {
+      videos: Boolean(channel && channel.has_videos),
+      shorts: Boolean(channel && channel.has_shorts),
+      live: Boolean(channel && channel.has_live_streams)
+    }
   };
 }
 async function searchVideos(query, page) {
@@ -131,7 +136,7 @@ async function searchVideos(query, page) {
   } else if (page > state.pages.length + 1) return { videos: [], hasNext: false };
   while (state.pages.length < page && state.feed && state.feed.has_continuation) {
     state.feed = await state.feed.getContinuation();
-    state.pages.push(normalizeVideos(state.feed.videos, state.channel));
+    state.pages.push(normalizeVideos(state.feed.videos));
   }
   const videos = state.pages[page - 1] || [];
   const hasNext = page < state.pages.length ||
@@ -139,21 +144,38 @@ async function searchVideos(query, page) {
   providerStatus = 'disponível';
   return { videos, hasNext };
 }
-async function getChannel(channelId, page) {
+async function getChannel(channelId, page, type = 'videos') {
+  const tabs = {
+    videos: { method: 'getVideos', key: 'videos' },
+    shorts: { method: 'getShorts', key: 'shorts' },
+    live: { method: 'getLiveStreams', key: 'live' }
+  };
+  const selectedTab = tabs[type];
+  if (!selectedTab) throw new Error('Separador de canal inválido.');
   const client = await getYouTube();
-  let state = channelSessions.get(channelId);
+  const sessionKey = channelId + ':' + type;
+  let state = channelSessions.get(sessionKey);
   if (page === 1 || !state) {
-    const channel = await client.getChannel(channelId);
-    const feed = await channel.getVideos();
-    const channelInfo = mapChannel(channel);
+    const baseChannel = await client.getChannel(channelId);
+    const channelInfo = mapChannel(baseChannel);
     channelInfo.id = channelId;
-    state = { channel: channelInfo, feed, pages: [normalizeVideos(feed.videos, channelInfo)] };
-    channelSessions.set(channelId, state);
+    if (!channelInfo.tabs[selectedTab.key]) {
+      return { channel: channelInfo, videos: [], hasNext: false };
+    }
+    const feed = await baseChannel[selectedTab.method]();
+    state = {
+      channel: channelInfo,
+      feed,
+      pages: [normalizeVideos(feed.videos, channelInfo, type)]
+    };
+    channelSessions.set(sessionKey, state);
     trimSessions(channelSessions);
-  } else if (page > state.pages.length + 1) return { channel: state.channel, videos: [], hasNext: false };
+  } else if (page > state.pages.length + 1) {
+    return { channel: state.channel, videos: [], hasNext: false };
+  }
   while (state.pages.length < page && state.feed && state.feed.has_continuation) {
     state.feed = await state.feed.getContinuation();
-    state.pages.push(normalizeVideos(state.feed.videos));
+    state.pages.push(normalizeVideos(state.feed.videos, state.channel, type));
   }
   const videos = state.pages[page - 1] || [];
   const hasNext = page < state.pages.length ||
@@ -181,8 +203,10 @@ async function proxyApi(req, res, requestUrl) {
     const channelId = requestUrl.pathname.slice(channelPrefix.length);
     if (!/^[a-zA-Z0-9_-]{10,64}$/.test(channelId)) return sendJson(res, 400, { error: 'Identificador de canal inválido.' });
     const page = Math.max(1, Math.min(100, Number(requestUrl.searchParams.get('page') || 1) || 1));
+    const type = String(requestUrl.searchParams.get('type') || 'videos').toLowerCase();
+    if (!['videos', 'shorts', 'live'].includes(type)) return sendJson(res, 400, { error: 'Separador de canal inválido.' });
     try {
-      const result = await getChannel(channelId, page);
+      const result = await getChannel(channelId, page, type);
       return sendJson(res, 200, result, result.hasNext);
     } catch (error) {
       providerStatus = 'temporariamente indisponível';
