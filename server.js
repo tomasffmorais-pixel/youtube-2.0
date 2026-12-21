@@ -112,12 +112,11 @@ function normalizeVideo(video, channelFallback = {}, channelType = 'videos') {
     ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => Array.from(x.badges || []).map(b => b.text)) : []));
   const parsedDuration = rawDuration.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
   const secondsFromText = parsedDuration ? (Number(parsedDuration[1] || 0) * 3600 + Number(parsedDuration[2]) * 60 + Number(parsedDuration[3])) : 0;
-  const labels = collectStatusLabels(video);
-  const statusText = labels.join(' ').toLowerCase();
-  const isLive = Boolean(video.is_live || /\b(live|ao vivo|em direto|transmissão ao vivo)\b/i.test(statusText));
-  const isUpcoming = Boolean(video.is_upcoming || video.upcoming ||
-    /\b(upcoming|agendada|agendado|estreia em breve|a começar)\b/i.test(statusText));
-  const isPremiere = Boolean(video.is_premiere);
+  // Use apenas os indicadores estruturados do YouTube.js.
+  // Palavras soltas em metadados e o separador "Em direto" não provam que está ao vivo.
+  const isLive = video.is_live === true;
+  const isUpcoming = video.is_upcoming === true;
+  const isPremiere = video.is_premiere === true;
   return {
     type: 'video', contentType: channelType, title: title || 'Vídeo sem título', videoId,
     author: authorName, authorId,
@@ -131,8 +130,8 @@ function normalizeVideo(video, channelFallback = {}, channelType = 'videos') {
     liveNow: isLive,
     isUpcoming,
     isPremiere,
-    liveListing: channelType === 'live',
-    liveState: isLive ? 'live' : isUpcoming ? 'upcoming' : channelType === 'live' ? 'stream' : 'video'
+    // Um vídeo listado no separador Live pode ser uma gravação antiga.
+    liveState: isLive ? 'live' : isUpcoming ? 'upcoming' : 'video'
   };
 }
 function normalizeVideos(nodes, channelFallback = {}, channelType = 'videos') {
