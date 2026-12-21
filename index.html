@@ -383,6 +383,7 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       renderSearchHistory();
       if (watched.length) {
         renderVideos(watched);
+        resultsCount.textContent = watched.length + ' vídeos no histórico';
       } else {
         results.replaceChildren();
         const empty = document.createElement('div');
