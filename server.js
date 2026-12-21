@@ -21,6 +21,8 @@ function send(res, status, body, contentType = 'application/json; charset=utf-8'
   res.setHeader('Content-Type', contentType);
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Expose-Headers', 'X-PlayHub-Instance');
   res.end(body);
 }
 
@@ -66,12 +68,13 @@ async function proxyApi(req, res, requestUrl) {
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Content-Type-Options', 'nosniff');
       res.setHeader('X-PlayHub-Instance', base);
-      res.setHeader('Access-Control-Allow-Origin', '*');
-      res.setHeader('Access-Control-Expose-Headers', 'X-PlayHub-Instance');
+      console.log('[proxy] ' + req.method + ' ' + targetPath + ' -> ' + base + ' (' + upstream.status + ')');
       return res.end(payload);
     } catch (error) {
       clearTimeout(timeout);
-      errors.push(base + ': ' + (error.name === 'AbortError' ? 'timeout' : error.message));
+      const reason = error.name === 'AbortError' ? 'timeout' : error.message;
+      console.warn('[proxy] ' + base + ' falhou em ' + targetPath + ': ' + reason);
+      errors.push(base + ': ' + reason);
     }
   }
 
