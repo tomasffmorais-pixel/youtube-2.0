@@ -130,7 +130,7 @@
 
     <section class="player-section" id="player-section" aria-label="Leitor de vídeo">
       <div class="player-layout">
-        <video id="video-player" class="player-frame" title="Vídeo selecionado" controls playsinline preload="metadata"></video>
+        <iframe id="video-player" class="player-frame" title="Vídeo selecionado" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
         <div class="now-playing">
           <h2 id="now-title">A reproduzir</h2>
           <button type="button" class="channel-link player-channel-link" id="player-channel" hidden></button>
@@ -209,7 +209,7 @@
     let lastSearchPage = 1;
     let lastSearchHasNext = false;
     let activeController = null;
-    let activeInstance = 'https://pipedapi.kavin.rocks';
+    let activeInstance = 'YouTube.js';
     let pageMode = 'search';
     let currentChannelId = '';
     let lastSearchVideos = [];
@@ -453,63 +453,22 @@
       setStatus(currentQuery ? 'Voltaste aos resultados da pesquisa.' : 'Escreve o que procuras ou escolhe uma sugestão para começar.');
     }
 
-    let playerController = null;
-
-    async function playVideo(video) {
+    function playVideo(video) {
       const id = String(video.videoId || '');
       if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) {
         setStatus('Este vídeo não tem um identificador válido.', 'error');
         return;
       }
-
-      if (playerController) playerController.abort();
-      playerController = new AbortController();
-      const controller = playerController;
-      player.pause();
-      player.removeAttribute('src');
-      player.load();
-      nowTitle.textContent = video.title || 'A preparar vídeo…';
+      nowTitle.textContent = video.title || 'A reproduzir';
       const channelId = getChannelId(video);
       playerChannel.textContent = video.author || 'Abrir canal';
       playerChannel.hidden = !channelId;
       playerChannel.onclick = () => openChannel(channelId);
       nowStats.textContent = formatCount(video.viewCount);
-      player.poster = thumbnailFor(video);
+      player.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0';
       playerSection.classList.add('visible');
       playerSection.scrollIntoView({ behavior:'smooth', block:'start' });
-      setStatus('A preparar a reprodução…');
-
-      try {
-        const response = await fetch(API_BASE + '/api/v1/streams/' + encodeURIComponent(id), {
-          headers:{ 'Accept':'application/json' },
-          signal:controller.signal
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Este vídeo não está disponível (HTTP ' + response.status + ').');
-
-        const streams = Array.isArray(data.videoStreams) ? data.videoStreams : [];
-        const playable = streams
-          .filter(stream => stream && stream.url && stream.mimeType && stream.mimeType.startsWith('video/') && stream.videoOnly !== true)
-          .sort((a,b) => Number(b.height || 0) - Number(a.height || 0));
-        const stream = playable.find(item => /mp4|webm/i.test(item.mimeType)) || playable[0];
-
-        if (stream) {
-          player.src = stream.url;
-        } else if (data.hls) {
-          player.src = data.hls;
-        } else {
-          throw new Error('O serviço não disponibilizou um formato de vídeo compatível.');
-        }
-
-        const instance = response.headers.get('X-PlayHub-Instance');
-        if (instance) activeInstance = instance;
-        player.load();
-        player.play().catch(() => {});
-        setStatus('Vídeo carregado. A reprodução está dentro do PlayHub.', 'success');
-      } catch (error) {
-        if (error.name === 'AbortError') return;
-        setStatus(error.message || 'Não foi possível reproduzir este vídeo.', 'error');
-      }
+      setStatus('Vídeo aberto no leitor incorporado do PlayHub.', 'success');
     }
 
     async function search(query, page = 1) {
@@ -579,10 +538,7 @@
     channelBack.addEventListener('click', returnToSearchResults);
 
     document.getElementById('close-player').addEventListener('click', () => {
-      if (playerController) playerController.abort();
-      player.pause();
       player.removeAttribute('src');
-      player.load();
       playerSection.classList.remove('visible');
     });
 
@@ -602,7 +558,7 @@
       resultsCount.textContent = '';
       pagination.hidden = true;
       setStatus('Escreve o que procuras ou escolhe uma sugestão para começar.');
-      player.src = '';
+      player.removeAttribute('src');
       playerSection.classList.remove('visible');
       window.scrollTo({ top:0, behavior:'smooth' });
     });

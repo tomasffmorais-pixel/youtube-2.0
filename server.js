@@ -1,25 +1,13 @@
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-
 const PORT = Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
-
-// Lista de servidores API publicada na documentação oficial do Piped.
-const PIPED_INSTANCES = [
-  'https://pipedapi.kavin.rocks',
-  'https://pipedapi.leptons.xyz',
-  'https://pipedapi.nosebs.ru',
-  'https://pipedapi-libre.kavin.rocks',
-  'https://piped-api.privacy.com.de',
-  'https://pipedapi.adminforge.de',
-  'https://api.piped.yt',
-  'https://pipedapi.drgns.space'
-];
-
 const INDEX_FILE = path.join(__dirname, 'index.html');
-const searchPages = new Map();
-const channelPages = new Map();
+let youtubePromise = null;
+let providerStatus = 'a iniciar';
+const searchSessions = new Map();
+const channelSessions = new Map();
 
 function send(res, status, body, contentType = 'application/json; charset=utf-8') {
   res.statusCode = status;
@@ -27,281 +15,172 @@ function send(res, status, body, contentType = 'application/json; charset=utf-8'
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Expose-Headers', 'X-PlayHub-Instance, X-PlayHub-Has-Next');
   res.end(body);
 }
-
-function sendJson(res, status, value, instance = '', hasNext = false) {
+function sendJson(res, status, value, hasNext = false) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Expose-Headers', 'X-PlayHub-Instance, X-PlayHub-Has-Next');
-  if (instance) res.setHeader('X-PlayHub-Instance', instance);
+  res.setHeader('X-PlayHub-Instance', 'YouTube.js');
   res.setHeader('X-PlayHub-Has-Next', hasNext ? 'true' : 'false');
   res.end(JSON.stringify(value));
 }
-
-async function requestPiped(apiPath, preferredInstance = '') {
-  const instances = preferredInstance
-    ? [preferredInstance, ...PIPED_INSTANCES.filter(item => item !== preferredInstance)]
-    : PIPED_INSTANCES;
-
-  const errors = [];
-  for (const base of instances) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6500);
-
-    try {
-      const upstream = await fetch(base + apiPath, {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-          'User-Agent': 'Mozilla/5.0 (compatible; PlayHub/2.0)'
-        },
-        signal: controller.signal
+async function getYouTube() {
+  if (!youtubePromise) {
+    youtubePromise = (async () => {
+      const library = await import('youtubei.js');
+      return library.Innertube.create({
+        lang: 'pt-PT', location: 'PT', enable_safety_mode: true,
+        retrieve_player: false, generate_session_locally: true, enable_session_cache: true
       });
-
-      if (!upstream.ok) {
-        errors.push(base + ' respondeu HTTP ' + upstream.status);
-        clearTimeout(timeout);
-        console.warn('[Piped] ' + base + ' respondeu HTTP ' + upstream.status + ' em ' + apiPath);
-        continue;
-      }
-
-      const raw = await upstream.text();
-      let data;
-      try {
-        data = JSON.parse(raw);
-      } catch {
-        errors.push(base + ' devolveu uma resposta que não é JSON');
-        clearTimeout(timeout);
-        console.warn('[Piped] resposta não JSON de ' + base + ' em ' + apiPath);
-        continue;
-      }
-
-      if (!data || typeof data !== 'object' || data.error || data.message && !data.items && !data.relatedStreams && !data.videoStreams) {
-        errors.push(base + ' devolveu um erro da API');
-        clearTimeout(timeout);
-        console.warn('[Piped] resposta de erro de ' + base + ' em ' + apiPath);
-        continue;
-      }
-
-      clearTimeout(timeout);
-      console.log('[Piped] ' + apiPath + ' -> ' + base);
-      return { data, base };
-    } catch (error) {
-      clearTimeout(timeout);
-      const reason = error.name === 'AbortError' ? 'timeout' : error.message;
-      errors.push(base + ': ' + reason);
-      console.warn('[Piped] ' + base + ' falhou em ' + apiPath + ': ' + reason);
-    }
+    })().catch(error => { youtubePromise = null; throw error; });
   }
-
-  const error = new Error('Nenhum servidor público de pesquisa respondeu.');
-  error.details = errors;
-  throw error;
+  return youtubePromise;
 }
-
-function channelIdFromUrl(value) {
-  if (!value) return '';
-  const parts = String(value).split('/').filter(Boolean);
-  const channelIndex = parts.indexOf('channel');
-  return channelIndex >= 0 ? (parts[channelIndex + 1] || '') : '';
-}
-
-function videoIdFromUrl(value) {
-  if (!value) return '';
-  try {
-    const url = new URL(String(value), 'https://piped.invalid');
-    const id = url.searchParams.get('v');
-    if (id) return id;
-    const parts = url.pathname.split('/').filter(Boolean);
-    return parts.length ? parts[parts.length - 1] : '';
-  } catch {
-    const match = String(value).match(/[?&]v=([a-zA-Z0-9_-]{11})/);
-    return match ? match[1] : '';
+function textOf(value) {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value.text === 'string') return value.text;
+  if (typeof value.toString === 'function') {
+    const result = value.toString();
+    if (result && result !== '[object Object]') return result;
   }
+  return '';
 }
-
-function normalizeStream(item) {
-  const videoId = videoIdFromUrl(item.url);
-  if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
-
-  const authorUrl = item.uploaderUrl || '';
-  const authorId = channelIdFromUrl(authorUrl);
-  const thumbnails = item.thumbnail ? [{ quality: 'high', url: item.thumbnail }] : [];
-  const authorThumbnails = item.uploaderAvatar ? [{ url: item.uploaderAvatar }] : [];
-
+function parseCount(value) {
+  const raw = textOf(value).toLowerCase().replace(/\s+/g, ' ').trim();
+  const match = raw.match(/([0-9][0-9.,]*)\s*(mil|mi|m|k|b)?/i);
+  if (!match) return 0;
+  let numberText = match[1];
+  if (numberText.includes(',') && numberText.includes('.')) numberText = numberText.replace(/\./g, '').replace(',', '.');
+  else numberText = numberText.replace(',', '.');
+  const number = Number.parseFloat(numberText);
+  if (!Number.isFinite(number)) return 0;
+  const suffix = (match[2] || '').toLowerCase();
+  const multiplier = suffix === 'mil' || suffix === 'k' ? 1000 :
+    suffix === 'mi' || suffix === 'm' ? 1000000 : suffix === 'b' ? 1000000000 : 1;
+  return Math.round(number * multiplier);
+}
+function normalizeVideo(video) {
+  if (!video) return null;
+  const videoId = String(video.video_id || video.id || '');
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
+  const author = video.author || {};
+  const thumbnails = Array.isArray(video.thumbnails) ? video.thumbnails : [];
+  const authorThumbnails = Array.isArray(author.thumbnails) ? author.thumbnails : [];
+  const duration = video.duration && Number(video.duration.seconds || 0);
   return {
-    type: 'video',
-    title: item.title || 'Vídeo sem título',
-    videoId,
-    author: item.uploaderName || '',
-    authorId,
-    authorUrl,
-    authorThumbnails,
-    videoThumbnails: thumbnails,
-    description: item.shortDescription || '',
-    viewCount: Number(item.views || 0),
-    publishedText: item.uploadedDate || '',
-    lengthSeconds: Number(item.duration || 0),
-    liveNow: Number(item.duration || 0) === -1
+    type: 'video', title: textOf(video.title) || 'Vídeo sem título', videoId,
+    author: String(author.name || ''), authorId: String(author.id || ''),
+    authorUrl: String(author.url || (author.id ? '/channel/' + author.id : '')),
+    authorThumbnails: authorThumbnails.map(item => ({ url: item.url })).filter(item => item.url),
+    videoThumbnails: thumbnails.map(item => ({
+      quality: Number(item.width || 0) >= 1280 ? 'maxres' : Number(item.width || 0) >= 640 ? 'high' : 'medium',
+      url: item.url
+    })).filter(item => item.url),
+    description: textOf(video.description) || '',
+    viewCount: parseCount(video.view_count || video.short_view_count),
+    publishedText: textOf(video.published),
+    lengthSeconds: Number.isFinite(duration) ? duration : 0,
+    liveNow: Boolean(video.is_live)
   };
 }
-
-function normalizeStreams(items) {
-  return Array.isArray(items) ? items.map(normalizeStream).filter(Boolean) : [];
+function normalizeVideos(nodes) { return Array.from(nodes || []).map(normalizeVideo).filter(Boolean); }
+function trimSessions(map, maxEntries = 50) {
+  while (map.size > maxEntries) map.delete(map.keys().next().value);
 }
-
 function mapChannel(channel) {
+  const metadata = channel && channel.metadata ? channel.metadata : {};
+  const header = channel && channel.header ? channel.header : {};
+  const name = channel && channel.title || metadata.title || textOf(header.title) ||
+    (header.author && header.author.name) || 'Canal';
+  const avatarList = metadata.avatar || metadata.thumbnail || (header.avatar && header.avatar.thumbnails) || [];
   return {
-    author: channel.name || 'Canal',
-    name: channel.name || 'Canal',
-    subCount: Number(channel.subscriberCount || 0),
-    description: channel.description || '',
-    authorThumbnails: channel.avatarUrl ? [{ url: channel.avatarUrl }] : [],
-    verified: Boolean(channel.verified),
-    bannerUrl: channel.bannerUrl || ''
+    author: String(name), name: String(name), subCount: 0,
+    description: String(metadata.description || ''),
+    authorThumbnails: Array.from(avatarList).map(item => ({ url: item.url })).filter(item => item.url),
+    verified: false, bannerUrl: ''
   };
 }
-
 async function searchVideos(query, page) {
-  let state = searchPages.get(query);
-  let result;
-
+  const client = await getYouTube();
+  let state = searchSessions.get(query);
   if (page === 1 || !state) {
-    result = await requestPiped('/search?q=' + encodeURIComponent(query) + '&filter=videos');
-    state = { base: result.base, tokens: new Map() };
-    searchPages.set(query, state);
-  } else {
-    const token = state.tokens.get(page);
-    if (!token) {
-      return { videos: [], hasNext: false, base: state.base };
-    }
-    result = await requestPiped(
-      '/nextpage/search?nextpage=' + encodeURIComponent(token) +
-      '&q=' + encodeURIComponent(query) + '&filter=videos',
-      state.base
-    );
+    const feed = await client.search(query);
+    state = { feed, pages: [normalizeVideos(feed.videos)] };
+    searchSessions.set(query, state);
+    trimSessions(searchSessions);
+  } else if (page > state.pages.length + 1) return { videos: [], hasNext: false };
+  while (state.pages.length < page && state.feed && state.feed.has_continuation) {
+    state.feed = await state.feed.getContinuation();
+    state.pages.push(normalizeVideos(state.feed.videos));
   }
-
-  const items = normalizeStreams(result.data.items);
-  const nextToken = result.data.nextpage || null;
-  if (nextToken) state.tokens.set(page + 1, nextToken);
-  else state.tokens.delete(page + 1);
-
-  return { videos: items, hasNext: Boolean(nextToken), base: result.base };
+  const videos = state.pages[page - 1] || [];
+  const hasNext = page < state.pages.length ||
+    (page === state.pages.length && Boolean(state.feed && state.feed.has_continuation));
+  providerStatus = 'disponível';
+  return { videos, hasNext };
 }
-
 async function getChannel(channelId, page) {
-  let state = channelPages.get(channelId);
-  let result;
-
+  const client = await getYouTube();
+  let state = channelSessions.get(channelId);
   if (page === 1 || !state) {
-    result = await requestPiped('/channel/' + encodeURIComponent(channelId));
-    state = {
-      base: result.base,
-      channel: mapChannel(result.data),
-      tokens: new Map()
-    };
-    channelPages.set(channelId, state);
-  } else {
-    const token = state.tokens.get(page);
-    if (!token) {
-      return { channel: state.channel, videos: [], hasNext: false, base: state.base };
-    }
-    result = await requestPiped(
-      '/nextpage/channel/' + encodeURIComponent(channelId) + '?nextpage=' + encodeURIComponent(token),
-      state.base
-    );
+    const channel = await client.getChannel(channelId);
+    const feed = await channel.getVideos();
+    state = { channel: mapChannel(channel), feed, pages: [normalizeVideos(feed.videos)] };
+    channelSessions.set(channelId, state);
+    trimSessions(channelSessions);
+  } else if (page > state.pages.length + 1) return { channel: state.channel, videos: [], hasNext: false };
+  while (state.pages.length < page && state.feed && state.feed.has_continuation) {
+    state.feed = await state.feed.getContinuation();
+    state.pages.push(normalizeVideos(state.feed.videos));
   }
-
-  const videos = normalizeStreams(result.data.relatedStreams);
-  const nextToken = result.data.nextpage || null;
-  if (nextToken) state.tokens.set(page + 1, nextToken);
-  else state.tokens.delete(page + 1);
-
-  return {
-    channel: state.channel,
-    videos,
-    hasNext: Boolean(nextToken),
-    base: result.base
-  };
+  const videos = state.pages[page - 1] || [];
+  const hasNext = page < state.pages.length ||
+    (page === state.pages.length && Boolean(state.feed && state.feed.has_continuation));
+  providerStatus = 'disponível';
+  return { channel: state.channel, videos, hasNext };
 }
-
 async function proxyApi(req, res, requestUrl) {
-  if (req.method !== 'GET') {
-    return sendJson(res, 405, { error: 'Method not allowed' });
-  }
-
+  if (req.method !== 'GET') return sendJson(res, 405, { error: 'Método não permitido.' });
   if (requestUrl.pathname === '/api/v1/search') {
     const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 180);
     const page = Math.max(1, Math.min(20, Number(requestUrl.searchParams.get('page') || 1)));
     if (!query) return sendJson(res, 400, { error: 'Escreve o que queres pesquisar.' });
-
     try {
       const result = await searchVideos(query, page);
-      return sendJson(res, 200, { videos: result.videos, hasNext: result.hasNext }, result.base, result.hasNext);
+      return sendJson(res, 200, result, result.hasNext);
     } catch (error) {
-      return sendJson(res, 502, {
-        error: 'A pesquisa está temporariamente indisponível. Tenta novamente.',
-        details: error.details || []
-      });
+      providerStatus = 'temporariamente indisponível';
+      console.error('[YouTube.js] erro na pesquisa:', error && error.message ? error.message : error);
+      return sendJson(res, 502, { error: 'A pesquisa está temporariamente indisponível. Tenta novamente mais tarde.' });
     }
   }
-
   const channelPrefix = '/api/v1/channels/';
   if (requestUrl.pathname.startsWith(channelPrefix)) {
     const channelId = requestUrl.pathname.slice(channelPrefix.length);
-    if (!/^[a-zA-Z0-9_-]{10,64}$/.test(channelId)) {
-      return sendJson(res, 400, { error: 'Identificador de canal inválido.' });
-    }
+    if (!/^[a-zA-Z0-9_-]{10,64}$/.test(channelId)) return sendJson(res, 400, { error: 'Identificador de canal inválido.' });
     const page = Math.max(1, Math.min(100, Number(requestUrl.searchParams.get('page') || 1) || 1));
     try {
       const result = await getChannel(channelId, page);
-      return sendJson(res, 200, {
-        channel: result.channel,
-        videos: result.videos,
-        hasNext: result.hasNext
-      }, result.base, result.hasNext);
+      return sendJson(res, 200, result, result.hasNext);
     } catch (error) {
-      return sendJson(res, 502, {
-        error: 'Não foi possível carregar este canal.',
-        details: error.details || []
-      });
+      providerStatus = 'temporariamente indisponível';
+      console.error('[YouTube.js] erro ao carregar canal:', error && error.message ? error.message : error);
+      return sendJson(res, 502, { error: 'Não foi possível carregar este canal. Tenta novamente.' });
     }
   }
-
-  const streamPrefix = '/api/v1/streams/';
-  if (requestUrl.pathname.startsWith(streamPrefix)) {
-    const videoId = requestUrl.pathname.slice(streamPrefix.length);
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-      return sendJson(res, 400, { error: 'Identificador de vídeo inválido.' });
-    }
-    try {
-      const result = await requestPiped('/streams/' + videoId);
-      return sendJson(res, 200, result.data, result.base);
-    } catch (error) {
-      return sendJson(res, 502, {
-        error: 'Não foi possível preparar este vídeo.',
-        details: error.details || []
-      });
-    }
-  }
-
   return sendJson(res, 404, { error: 'Endpoint não encontrado.' });
 }
-
 const server = http.createServer(async (req, res) => {
   const requestUrl = new URL(req.url, 'http://localhost');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-
   if (requestUrl.pathname === '/healthz') {
-    return sendJson(res, 200, { ok: true, service: 'playhub-search', provider: 'Piped' });
+    return sendJson(res, 200, { ok: true, service: 'playhub-search', provider: 'YouTube.js', providerStatus });
   }
-
   if (requestUrl.pathname.startsWith('/api/')) {
     if (req.method === 'OPTIONS') {
       res.statusCode = 204;
@@ -312,7 +191,6 @@ const server = http.createServer(async (req, res) => {
     }
     return proxyApi(req, res, requestUrl);
   }
-
   if (requestUrl.pathname === '/' || requestUrl.pathname === '/index.html') {
     try {
       const content = await fs.readFile(INDEX_FILE);
@@ -320,16 +198,19 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache');
       return res.end(content);
-    } catch {
-      return send(res, 500, 'Não foi possível carregar o site.', 'text/plain; charset=utf-8');
-    }
+    } catch { return send(res, 500, 'Não foi possível carregar o site.', 'text/plain; charset=utf-8'); }
   }
-
   return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
 });
-
 server.listen(PORT, HOST, () => {
-  console.log('PlayHub a correr na porta ' + PORT + ' com a API Piped');
+  console.log('PlayHub a correr na porta ' + PORT + ' com YouTube.js');
+  getYouTube().then(client => client.search('música')).then(feed => {
+    const count = Array.from(feed.videos || []).length;
+    providerStatus = count ? 'disponível' : 'sem resultados no teste inicial';
+    console.log('[YouTube.js] teste inicial de pesquisa: ' + count + ' vídeos');
+  }).catch(error => {
+    providerStatus = 'temporariamente indisponível';
+    console.error('[YouTube.js] teste inicial falhou:', error && error.message ? error.message : error);
+  });
 });
-
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
