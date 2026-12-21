@@ -320,7 +320,39 @@ server.listen(PORT, HOST, () => {
             keys: Object.keys(item).slice(0, 35)
           };
         });
-        console.log('[LIVE_DIAGNOSTIC] ' + id + ' ' + JSON.stringify(samples));
+        let resolvedLive = null;
+        try {
+          const endpoint = await client.resolveURL('https://www.youtube.com/channel/' + id + '/live');
+          const payload = endpoint && endpoint.payload || {};
+          const videoId = payload.videoId || payload.watchEndpoint?.videoId || payload.reelWatchEndpoint?.videoId || '';
+          let info = null;
+          if (videoId) {
+            try {
+              const videoInfo = await client.getInfo(videoId);
+              const basic = videoInfo.basic_info || {};
+              info = {
+                id: videoId,
+                title: basic.title || '',
+                is_live: basic.is_live,
+                is_live_content: basic.is_live_content,
+                is_upcoming: basic.is_upcoming,
+                channel_id: basic.channel_id
+              };
+            } catch (infoError) {
+              info = { id: videoId, error: infoError?.message || String(infoError) };
+            }
+          }
+          resolvedLive = {
+            type: endpoint?.type,
+            keys: Object.keys(endpoint || {}),
+            payload,
+            url: endpoint?.url || '',
+            info
+          };
+        } catch (resolveError) {
+          resolvedLive = { error: resolveError?.message || String(resolveError) };
+        }
+        console.log('[LIVE_DIAGNOSTIC] ' + id + ' ' + JSON.stringify({ samples, resolvedLive }));
       } catch (error) {
         console.error('[LIVE_DIAGNOSTIC] ' + id + ' falhou: ' + (error?.message || error));
       }
