@@ -209,7 +209,7 @@
     let lastSearchPage = 1;
     let lastSearchHasNext = false;
     let activeController = null;
-    let activeInstance = 'https://invidious.nerdvpn.de';
+    let activeInstance = 'https://pipedapi.kavin.rocks';
     let pageMode = 'search';
     let currentChannelId = '';
     let lastSearchVideos = [];
@@ -247,7 +247,7 @@
         const match = thumbs.find(item => String(item.quality || '').toLowerCase().includes(quality));
         if (match?.url) return match.url;
       }
-      return thumbs[0]?.url || activeInstance + '/vi/' + encodeURIComponent(video.videoId) + '/hqdefault.jpg';
+      return thumbs[0]?.url || 'https://i.ytimg.com/vi/' + encodeURIComponent(video.videoId) + '/hqdefault.jpg';
     }
 
     async function fetchFromInstances(query, page, controller) {
