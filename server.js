@@ -8,6 +8,7 @@ let youtubePromise = null;
 let providerStatus = 'a iniciar';
 const searchSessions = new Map();
 const channelSessions = new Map();
+const liveNowSessions = new Map();
 
 function send(res, status, body, contentType = 'application/json; charset=utf-8') {
   res.statusCode = status;
@@ -158,6 +159,53 @@ function mapChannel(channel) {
     }
   };
 }
+
+async function resolveCurrentLiveVideo(client, channelInfo) {
+  const channelId = String(channelInfo && channelInfo.id || '');
+  if (!channelId) return null;
+
+  const cached = liveNowSessions.get(channelId);
+  if (cached && cached.expiresAt > Date.now()) return cached.video;
+
+  let currentLive = null;
+  try {
+    // O endpoint /live redireciona diretamente para o vídeo quando o canal está em direto.
+    // Quando não há transmissão, o YouTube devolve a página do separador (browseId).
+    const endpoint = await client.resolveURL('https://www.youtube.com/channel/' + encodeURIComponent(channelId) + '/live');
+    const payload = endpoint && endpoint.payload || {};
+    const videoId = String(
+      payload.videoId ||
+      payload.watchEndpoint?.videoId ||
+      payload.reelWatchEndpoint?.videoId ||
+      ''
+    );
+
+    if (/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+      currentLive = normalizeVideo({
+        video_id: videoId,
+        title: 'Transmissão em direto',
+        author: channelInfo.name || channelInfo.author || 'Canal',
+        channel_id: channelId,
+        is_live: true,
+        is_upcoming: false,
+        thumbnails: [{
+          url: 'https://i.ytimg.com/vi/' + videoId + '/hqdefault.jpg',
+          width: 480,
+          height: 360
+        }]
+      }, channelInfo, 'live');
+    }
+  } catch (error) {
+    console.warn('[YouTube.js] não foi possível confirmar /live para ' + channelId + ':', error && error.message ? error.message : error);
+  }
+
+  liveNowSessions.set(channelId, {
+    video: currentLive,
+    expiresAt: Date.now() + 15000
+  });
+  trimSessions(liveNowSessions, 100);
+  return currentLive;
+}
 async function searchVideos(query, page) {
   const client = await getYouTube();
   let state = searchSessions.get(query);
@@ -192,14 +240,32 @@ async function getChannel(channelId, page, type = 'videos') {
     const baseChannel = await client.getChannel(channelId);
     const channelInfo = mapChannel(baseChannel);
     channelInfo.id = channelId;
-    if (!channelInfo.tabs[selectedTab.key]) {
+
+    if (!channelInfo.tabs[selectedTab.key] && type !== 'live') {
       return { channel: channelInfo, videos: [], hasNext: false };
     }
-    const feed = await baseChannel[selectedTab.method]();
+
+    let feed = null;
+    let videos = [];
+    if (channelInfo.tabs[selectedTab.key]) {
+      feed = await baseChannel[selectedTab.method]();
+      videos = normalizeVideos(feed.videos, channelInfo, type);
+    }
+
+    if (type === 'live') {
+      const currentLive = await resolveCurrentLiveVideo(client, channelInfo);
+      if (currentLive) {
+        channelInfo.tabs.live = true;
+        const existingIndex = videos.findIndex(video => video.videoId === currentLive.videoId);
+        if (existingIndex >= 0) videos[existingIndex] = currentLive;
+        else videos.unshift(currentLive);
+      }
+    }
+
     state = {
       channel: channelInfo,
       feed,
-      pages: [normalizeVideos(feed.videos, channelInfo, type)]
+      pages: [videos]
     };
     channelSessions.set(sessionKey, state);
     trimSessions(channelSessions);
@@ -287,76 +353,5 @@ server.listen(PORT, HOST, () => {
     console.error('[YouTube.js] teste inicial falhou:', error && error.message ? error.message : error);
   });
 
-  // Diagnóstico temporário: confirmar o formato real que o separador Em direto devolve.
-  const diagnosticChannels = [
-    'UC7mujbslC-jQMK54HImE3GQ',
-    'UCtpnpcN0iBupTk3MtWPzZrQ'
-  ];
-  getYouTube().then(async client => {
-    for (const id of diagnosticChannels) {
-      try {
-        const channel = await client.getChannel(id);
-        const liveFeed = await channel.getLiveStreams();
-        const samples = Array.from(liveFeed.videos || []).slice(0, 12).map(item => {
-          const overlays = Array.from(item.thumbnail_overlays || []).map(x => ({
-            type: x.type, style: x.style, text: textOf(x.text), icon: x.icon_type
-          }));
-          const badges = Array.from(item.badges || []).map(x => ({
-            type: x.type, style: x.style, label: x.label, text: textOf(x.text)
-          }));
-          const contentOverlays = Array.from(item.content_image?.overlays || []).map(x => ({
-            type: x.type, style: x.style, text: textOf(x.text),
-            badges: Array.from(x.badges || []).map(b => ({style:b.style,label:b.label,text:textOf(b.text)}))
-          }));
-          return {
-            nodeType: item.type,
-            id: item.video_id || item.content_id || item.id || '',
-            title: textOf(item.title) || textOf(item.metadata?.title),
-            is_live: item.is_live,
-            is_upcoming: item.is_upcoming,
-            content_type: item.content_type,
-            duration: textOf(item.length_text || item.duration?.text),
-            badges, overlays, contentOverlays,
-            keys: Object.keys(item).slice(0, 35)
-          };
-        });
-        let resolvedLive = null;
-        try {
-          const endpoint = await client.resolveURL('https://www.youtube.com/channel/' + id + '/live');
-          const payload = endpoint && endpoint.payload || {};
-          const videoId = payload.videoId || payload.watchEndpoint?.videoId || payload.reelWatchEndpoint?.videoId || '';
-          let info = null;
-          if (videoId) {
-            try {
-              const videoInfo = await client.getInfo(videoId);
-              const basic = videoInfo.basic_info || {};
-              info = {
-                id: videoId,
-                title: basic.title || '',
-                is_live: basic.is_live,
-                is_live_content: basic.is_live_content,
-                is_upcoming: basic.is_upcoming,
-                channel_id: basic.channel_id
-              };
-            } catch (infoError) {
-              info = { id: videoId, error: infoError?.message || String(infoError) };
-            }
-          }
-          resolvedLive = {
-            type: endpoint?.type,
-            keys: Object.keys(endpoint || {}),
-            payload,
-            url: endpoint?.url || '',
-            info
-          };
-        } catch (resolveError) {
-          resolvedLive = { error: resolveError?.message || String(resolveError) };
-        }
-        console.log('[LIVE_DIAGNOSTIC] ' + id + ' ' + JSON.stringify({ samples, resolvedLive }));
-      } catch (error) {
-        console.error('[LIVE_DIAGNOSTIC] ' + id + ' falhou: ' + (error?.message || error));
-      }
-    }
-  }).catch(error => console.error('[LIVE_DIAGNOSTIC] inicialização falhou: ' + (error?.message || error)));
 });
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
