@@ -78,6 +78,10 @@
     .channel-heading h2 { margin:0 0 4px; font-size:clamp(22px,3vw,30px); line-height:1.2; }
     .channel-heading p { margin:4px 0; color:var(--muted); font-size:13px; }
     .channel-description { max-width:850px; margin:18px 0 0; color:#c7c7c7; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .channel-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+    .channel-tab { padding:9px 16px; border:1px solid #444; border-radius:999px; background:var(--surface2); color:var(--text); }
+    .channel-tab:hover { background:#333; }
+    .channel-tab.active { border-color:var(--accent); background:var(--accent); color:#fff; }
     .channel-actions { display:flex; gap:10px; margin-top:17px; }
     .channel-back { padding:9px 15px; border:1px solid #444; border-radius:999px; background:var(--surface2); color:var(--text); }
     .channel-back:hover { background:#333; }
@@ -150,6 +154,11 @@
         </div>
       </div>
       <p class="channel-description" id="channel-description"></p>
+      <nav class="channel-tabs" id="channel-tabs" aria-label="Conteúdos do canal" role="tablist">
+        <button type="button" class="channel-tab active" data-channel-type="videos" role="tab" aria-selected="true">Vídeos</button>
+        <button type="button" class="channel-tab" data-channel-type="shorts" role="tab" aria-selected="false" hidden>Shorts</button>
+        <button type="button" class="channel-tab" data-channel-type="live" role="tab" aria-selected="false" hidden>Em direto</button>
+      </nav>
       <div class="channel-actions">
         <button type="button" class="channel-back" id="channel-back">← Voltar aos resultados</button>
       </div>
@@ -201,6 +210,7 @@
     const channelJoined = document.getElementById('channel-joined');
     const channelDescription = document.getElementById('channel-description');
     const channelBack = document.getElementById('channel-back');
+    const channelTabs = document.getElementById('channel-tabs');
     const hero = document.querySelector('.hero');
     const chips = document.querySelector('.chips');
 
@@ -212,6 +222,7 @@
     let activeInstance = 'YouTube.js';
     let pageMode = 'search';
     let currentChannelId = '';
+    let currentChannelType = 'videos';
     let lastSearchVideos = [];
 
     function setStatus(message, kind = '') {
@@ -368,15 +379,17 @@
       return data;
     }
 
-    async function openChannel(channelId, page = 1) {
+    async function openChannel(channelId, page = 1, type = 'videos') {
       if (!channelId) {
         setStatus('Não foi possível identificar este canal.', 'error');
         return;
       }
+      if (!['videos', 'shorts', 'live'].includes(type)) type = 'videos';
       if (activeController) activeController.abort();
       activeController = new AbortController();
       const controller = activeController;
       currentChannelId = channelId;
+      currentChannelType = type;
       currentPage = page;
       pageMode = 'channel';
       channelPanel.classList.add('visible');
@@ -385,18 +398,19 @@
       pagination.hidden = true;
       results.replaceChildren();
       resultsCount.textContent = '';
-      resultsTitle.textContent = 'Vídeos do canal';
+      const tabLabels = { videos:'Vídeos', shorts:'Shorts', live:'Em direto' };
+      resultsTitle.textContent = tabLabels[type] + ' do canal';
       channelName.textContent = 'A carregar canal…';
       channelStats.textContent = '';
       channelJoined.textContent = '';
       channelDescription.textContent = '';
       channelAvatar.textContent = '▶';
       channelAvatar.replaceChildren();
-      setStatus('A abrir o canal…');
+      setStatus('A abrir ' + tabLabels[type].toLowerCase() + '…');
 
       try {
         const data = await requestFromInstances(
-          '/api/v1/channels/' + encodeURIComponent(channelId) + '?page=' + page,
+          '/api/v1/channels/' + encodeURIComponent(channelId) + '?page=' + page + '&type=' + encodeURIComponent(type),
           controller
         );
         if (controller.signal.aborted) return;
@@ -421,8 +435,19 @@
           channelAvatar.textContent = name.trim().charAt(0).toUpperCase() || '▶';
         }
 
+        const availableTabs = channel.tabs || { videos:true, shorts:false, live:false };
+        channelTabs.querySelectorAll('[data-channel-type]').forEach(button => {
+          const selected = button.dataset.channelType === type;
+          button.hidden = !availableTabs[button.dataset.channelType];
+          button.classList.toggle('active', selected);
+          button.setAttribute('aria-selected', String(selected));
+        });
+
         renderVideos(videos);
-        setStatus(videos.length ? 'Estás a ver o canal ' + name + '.' : 'Este canal não tem vídeos disponíveis nesta página.', 'success');
+        setStatus(videos.length
+          ? 'Estás a ver ' + tabLabels[type].toLowerCase() + ' de ' + name + '.'
+          : 'Este canal não tem ' + tabLabels[type].toLowerCase() + ' disponíveis.',
+          videos.length ? 'success' : '');
         pagination.hidden = false;
         previousPage.disabled = page <= 1;
         nextPage.disabled = !data.hasNext;
@@ -432,7 +457,7 @@
         if (error.name === 'AbortError') return;
         channelName.textContent = 'Canal indisponível';
         setStatus(error.message || 'Não foi possível carregar este canal.', 'error');
-        results.innerHTML = '<div class="empty">Não foi possível carregar os vídeos deste canal. Experimenta novamente.</div>';
+        results.innerHTML = '<div class="empty">Não foi possível carregar este conteúdo do canal. Experimenta novamente.</div>';
       }
     }
 
@@ -440,6 +465,7 @@
       if (activeController) activeController.abort();
       pageMode = 'search';
       currentChannelId = '';
+      currentChannelType = 'videos';
       currentPage = lastSearchPage;
       channelPanel.classList.remove('visible');
       hero.hidden = false;
@@ -528,12 +554,17 @@
 
     previousPage.addEventListener('click', () => {
       if (currentPage <= 1) return;
-      if (pageMode === 'channel') openChannel(currentChannelId, currentPage - 1);
+      if (pageMode === 'channel') openChannel(currentChannelId, currentPage - 1, currentChannelType);
       else search(currentQuery, currentPage - 1);
     });
     nextPage.addEventListener('click', () => {
-      if (pageMode === 'channel') openChannel(currentChannelId, currentPage + 1);
+      if (pageMode === 'channel') openChannel(currentChannelId, currentPage + 1, currentChannelType);
       else if (currentQuery && lastSearchHasNext) search(currentQuery, currentPage + 1);
+    });
+    channelTabs.querySelectorAll('[data-channel-type]').forEach(button => {
+      button.addEventListener('click', () => {
+        if (!button.hidden && currentChannelId) openChannel(currentChannelId, 1, button.dataset.channelType);
+      });
     });
     channelBack.addEventListener('click', returnToSearchResults);
 
