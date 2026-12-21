@@ -1,0 +1,12 @@
+{
+  "name": "playhub-search",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Servidor e proxy de pesquisa para o PlayHub",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js"
+  }
+}
