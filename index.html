@@ -503,7 +503,7 @@
       } catch (error) {
         if (error.name === 'AbortError') return;
         results.innerHTML = '<div class="empty">A pesquisa está temporariamente indisponível. Experimenta novamente daqui a pouco.</div>';
-        setStatus('Não foi possível carregar os resultados. O serviço público de pesquisa pode estar indisponível ou a bloquear pedidos do navegador.', 'error');
+        setStatus('Não foi possível carregar os resultados. O serviço de pesquisa está temporariamente indisponível; tenta novamente dentro de instantes.', 'error');
       } finally {
         if (activeController === controller) {
           searchButton.disabled = false;
