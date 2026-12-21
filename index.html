@@ -53,16 +53,34 @@
     .section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:22px 0 16px; }
     .section-heading h2 { margin:0; font-size:20px; }
     .grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:26px 18px; }
-    .video-card { min-width:0; border:0; padding:0; text-align:left; color:inherit; background:transparent; }
+    .video-card { min-width:0; text-align:left; color:inherit; }
+    .video-open { display:block; width:100%; padding:0; border:0; text-align:left; color:inherit; background:transparent; }
+    .video-open:focus-visible, .channel-link:focus-visible, .video-avatar:focus-visible { outline:2px solid var(--accent); outline-offset:3px; border-radius:10px; }
     .thumb-wrap { position:relative; overflow:hidden; width:100%; aspect-ratio:16/9; border-radius:13px; background:#242424; }
     .thumb { display:block; width:100%; height:100%; object-fit:cover; transition:transform .2s ease; }
-    .video-card:hover .thumb { transform:scale(1.035); }
+    .video-open:hover .thumb { transform:scale(1.035); }
     .duration { position:absolute; right:8px; bottom:8px; border-radius:5px; padding:2px 6px; background:rgba(0,0,0,.82); color:#fff; font-size:12px; font-weight:700; }
     .video-info { display:flex; gap:11px; padding:11px 2px 0; }
-    .video-avatar { flex:0 0 34px; width:34px; height:34px; display:grid; place-items:center; border-radius:50%; background:#333; color:#ddd; font-weight:700; }
+    .video-avatar { flex:0 0 38px; width:38px; height:38px; display:grid; place-items:center; border-radius:50%; background:#333; color:#ddd; font-weight:700; border:0; padding:0; overflow:hidden; }
+    .video-avatar img { width:100%; height:100%; object-fit:cover; }
     .video-copy { min-width:0; }
     .video-title { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:0 0 6px; font-weight:700; line-height:1.35; }
     .video-meta { margin:0; color:var(--muted); font-size:13px; }
+    .channel-link { display:block; max-width:100%; padding:0; overflow:hidden; border:0; background:transparent; color:var(--muted); text-align:left; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+    .channel-link:hover { color:var(--text); text-decoration:underline; }
+    .player-channel-link { margin:4px 0; font-size:14px; }
+    .channel-panel { display:none; margin:0 0 26px; padding:22px; background:var(--surface); border:1px solid var(--line); border-radius:18px; }
+    .channel-panel.visible { display:block; }
+    .channel-top { display:flex; align-items:center; gap:18px; }
+    .channel-avatar { flex:0 0 86px; width:86px; height:86px; display:grid; place-items:center; overflow:hidden; border-radius:50%; background:#333; color:#fff; font-size:32px; font-weight:800; }
+    .channel-avatar img { width:100%; height:100%; object-fit:cover; }
+    .channel-heading { min-width:0; }
+    .channel-heading h2 { margin:0 0 4px; font-size:clamp(22px,3vw,30px); line-height:1.2; }
+    .channel-heading p { margin:4px 0; color:var(--muted); font-size:13px; }
+    .channel-description { max-width:850px; margin:18px 0 0; color:#c7c7c7; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .channel-actions { display:flex; gap:10px; margin-top:17px; }
+    .channel-back { padding:9px 15px; border:1px solid #444; border-radius:999px; background:var(--surface2); color:var(--text); }
+    .channel-back:hover { background:#333; }
     .empty { grid-column:1/-1; padding:34px 20px; border:1px dashed #444; border-radius:16px; color:var(--muted); text-align:center; }
     .pagination { display:flex; align-items:center; justify-content:center; gap:12px; margin:32px 0; }
     .pagination button { padding:9px 16px; border:1px solid #444; border-radius:999px; background:var(--surface2); color:var(--text); }
@@ -115,10 +133,25 @@
         <iframe id="video-player" class="player-frame" title="Vídeo selecionado" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         <div class="now-playing">
           <h2 id="now-title">A reproduzir</h2>
-          <p id="now-author"></p>
+          <button type="button" class="channel-link player-channel-link" id="player-channel" hidden></button>
           <p id="now-stats"></p>
           <button type="button" class="close-player" id="close-player">Fechar leitor</button>
         </div>
+      </div>
+    </section>
+
+    <section class="channel-panel" id="channel-panel" aria-live="polite">
+      <div class="channel-top">
+        <div class="channel-avatar" id="channel-avatar">▶</div>
+        <div class="channel-heading">
+          <h2 id="channel-name">Canal</h2>
+          <p id="channel-stats"></p>
+          <p id="channel-joined"></p>
+        </div>
+      </div>
+      <p class="channel-description" id="channel-description"></p>
+      <div class="channel-actions">
+        <button type="button" class="channel-back" id="channel-back">← Voltar aos resultados</button>
       </div>
     </section>
 
@@ -161,13 +194,25 @@
     const playerSection = document.getElementById('player-section');
     const player = document.getElementById('video-player');
     const nowTitle = document.getElementById('now-title');
-    const nowAuthor = document.getElementById('now-author');
     const nowStats = document.getElementById('now-stats');
+    const playerChannel = document.getElementById('player-channel');
+    const channelPanel = document.getElementById('channel-panel');
+    const channelAvatar = document.getElementById('channel-avatar');
+    const channelName = document.getElementById('channel-name');
+    const channelStats = document.getElementById('channel-stats');
+    const channelJoined = document.getElementById('channel-joined');
+    const channelDescription = document.getElementById('channel-description');
+    const channelBack = document.getElementById('channel-back');
+    const hero = document.querySelector('.hero');
+    const chips = document.querySelector('.chips');
 
     let currentQuery = '';
     let currentPage = 1;
     let activeController = null;
     let activeInstance = INSTANCES[0];
+    let pageMode = 'search';
+    let currentChannelId = '';
+    let lastSearchVideos = [];
 
     function setStatus(message, kind = '') {
       statusBox.textContent = message;
@@ -231,6 +276,20 @@
       throw new Error('Não foi possível contactar os serviços de pesquisa. ' + errors.join(' · '));
     }
 
+    function getChannelId(video) {
+      const direct = video.authorId || video.channelId || '';
+      if (direct) return String(direct).replace(/^\\//, '');
+      const url = String(video.authorUrl || '');
+      const match = url.match(/(?:channel\\/)(UC[a-zA-Z0-9_-]+)/);
+      return match ? match[1] : '';
+    }
+
+    function getChannelAvatar(video) {
+      const thumbs = Array.isArray(video.authorThumbnails) ? video.authorThumbnails : [];
+      const preferred = thumbs.find(item => item && item.url);
+      return preferred ? preferred.url : '';
+    }
+
     function renderVideos(videos) {
       results.replaceChildren();
       resultsCount.textContent = videos.length ? videos.length + ' resultados nesta página' : '';
@@ -241,10 +300,8 @@
 
       const fragment = document.createDocumentFragment();
       videos.forEach(video => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'video-card';
-        button.setAttribute('aria-label', 'Reproduzir ' + (video.title || 'vídeo'));
+        const card = document.createElement('article');
+        card.className = 'video-card';
         const title = escapeHTML(video.title || 'Vídeo sem título');
         const author = escapeHTML(video.author || 'Canal desconhecido');
         const views = escapeHTML(formatCount(video.viewCount));
@@ -252,15 +309,165 @@
         const duration = escapeHTML(formatDuration(video.lengthSeconds));
         const initial = escapeHTML((video.author || 'V').trim().charAt(0).toUpperCase());
         const thumbnail = escapeHTML(thumbnailFor(video));
-        button.innerHTML =
+        const channelId = getChannelId(video);
+        const avatarUrl = getChannelAvatar(video);
+        const openButton = document.createElement('button');
+        openButton.type = 'button';
+        openButton.className = 'video-open';
+        openButton.setAttribute('aria-label', 'Reproduzir ' + (video.title || 'vídeo'));
+        openButton.innerHTML =
           '<div class="thumb-wrap"><img class="thumb" loading="lazy" src="' + thumbnail + '" alt="" referrerpolicy="no-referrer"><span class="duration">' + duration + '</span></div>' +
-          '<div class="video-info"><div class="video-avatar">' + initial + '</div><div class="video-copy">' +
-          '<p class="video-title">' + title + '</p><p class="video-meta">' + author + '</p>' +
-          '<p class="video-meta">' + views + (published ? ' · ' + published : '') + '</p></div></div>';
-        button.addEventListener('click', () => playVideo(video));
-        fragment.appendChild(button);
+          '<div class="video-info"><div class="video-copy" style="padding-left:2px">' +
+          '<p class="video-title">' + title + '</p></div></div>';
+        openButton.addEventListener('click', () => playVideo(video));
+        const info = document.createElement('div');
+        info.className = 'video-info';
+        const avatar = document.createElement('button');
+        avatar.type = 'button';
+        avatar.className = 'video-avatar';
+        avatar.title = 'Abrir canal ' + (video.author || '');
+        avatar.setAttribute('aria-label', 'Abrir canal ' + (video.author || ''));
+        if (avatarUrl) {
+          const image = document.createElement('img');
+          image.src = avatarUrl;
+          image.alt = '';
+          image.loading = 'lazy';
+          image.referrerPolicy = 'no-referrer';
+          avatar.appendChild(image);
+        } else {
+          avatar.textContent = initial;
+        }
+        avatar.disabled = !channelId;
+        if (!channelId) avatar.title = 'Canal indisponível';
+        avatar.addEventListener('click', () => channelId && openChannel(channelId));
+        const copy = document.createElement('div');
+        copy.className = 'video-copy';
+        const channelButton = document.createElement('button');
+        channelButton.type = 'button';
+        channelButton.className = 'channel-link';
+        channelButton.textContent = video.author || 'Canal desconhecido';
+        channelButton.disabled = !channelId;
+        channelButton.addEventListener('click', () => channelId && openChannel(channelId));
+        const meta = document.createElement('p');
+        meta.className = 'video-meta';
+        meta.textContent = views + (published ? ' · ' + video.publishedText : '');
+        copy.append(channelButton, meta);
+        info.append(avatar, copy);
+        card.append(openButton, info);
+        fragment.appendChild(card);
       });
       results.appendChild(fragment);
+    }
+
+    async function requestFromInstances(path, controller) {
+      const errors = [];
+      for (const base of [activeInstance, ...INSTANCES.filter(item => item !== activeInstance)]) {
+        if (controller.signal.aborted) throw new DOMException('Pedido cancelado', 'AbortError');
+        try {
+          const response = await fetch(base + path, {
+            method:'GET',
+            headers:{ 'Accept':'application/json' },
+            signal:controller.signal,
+            mode:'cors'
+          });
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          const data = await response.json();
+          activeInstance = base;
+          return data;
+        } catch (error) {
+          if (error.name === 'AbortError') throw error;
+          errors.push(base.replace('https://','') + ': ' + (error.message || 'indisponível'));
+        }
+      }
+      throw new Error(errors.join(' · ') || 'Serviço indisponível');
+    }
+
+    async function openChannel(channelId, page = 1) {
+      if (!channelId) {
+        setStatus('Não foi possível identificar este canal.', 'error');
+        return;
+      }
+      if (activeController) activeController.abort();
+      activeController = new AbortController();
+      const controller = activeController;
+      currentChannelId = channelId;
+      currentPage = page;
+      pageMode = 'channel';
+      channelPanel.classList.add('visible');
+      hero.hidden = true;
+      chips.hidden = true;
+      pagination.hidden = true;
+      results.replaceChildren();
+      resultsCount.textContent = '';
+      resultsTitle.textContent = 'Vídeos do canal';
+      channelName.textContent = 'A carregar canal…';
+      channelStats.textContent = '';
+      channelJoined.textContent = '';
+      channelDescription.textContent = '';
+      channelAvatar.textContent = '▶';
+      channelAvatar.replaceChildren();
+      setStatus('A abrir o canal…');
+
+      try {
+        const [channelData, videosData] = await Promise.all([
+          requestFromInstances('/api/v1/channels/' + encodeURIComponent(channelId), controller),
+          requestFromInstances('/api/v1/channels/' + encodeURIComponent(channelId) + '/videos?page=' + page, controller)
+        ]);
+        if (controller.signal.aborted) return;
+
+        const channel = channelData.channel || channelData;
+        const videos = Array.isArray(videosData) ? videosData :
+          (Array.isArray(videosData.videos) ? videosData.videos :
+          (Array.isArray(channel.latestVideos) ? channel.latestVideos : []));
+        const name = channel.author || channel.name || 'Canal';
+        channelName.textContent = name;
+        const stats = [];
+        if (channel.subCount) stats.push(new Intl.NumberFormat('pt-PT', { notation:'compact', maximumFractionDigits:1 }).format(channel.subCount) + ' subscritores');
+        if (channel.totalViews) stats.push(formatCount(channel.totalViews));
+        channelStats.textContent = stats.join(' · ');
+        channelJoined.textContent = channel.joined ? 'No PlayHub desde ' + channel.joined : '';
+        channelDescription.textContent = String(channel.description || '').slice(0, 900);
+        const avatars = Array.isArray(channel.authorThumbnails) ? channel.authorThumbnails : [];
+        const avatar = avatars.find(item => item && item.url);
+        if (avatar) {
+          const image = document.createElement('img');
+          image.src = avatar.url.startsWith('/') ? activeInstance + avatar.url : avatar.url;
+          image.alt = '';
+          image.referrerPolicy = 'no-referrer';
+          channelAvatar.appendChild(image);
+        } else {
+          channelAvatar.textContent = name.trim().charAt(0).toUpperCase() || '▶';
+        }
+
+        renderVideos(videos.filter(item => item && item.videoId));
+        setStatus(videos.length ? 'Estás a ver o canal ' + name + '.' : 'Este canal não tem vídeos disponíveis nesta página.', 'success');
+        pagination.hidden = false;
+        previousPage.disabled = page <= 1;
+        nextPage.disabled = videos.length < 10;
+        pageLabel.textContent = 'Página ' + page;
+        channelPanel.scrollIntoView({ behavior:'smooth', block:'start' });
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        channelName.textContent = 'Canal indisponível';
+        setStatus('Não foi possível carregar este canal. O serviço público pode estar temporariamente indisponível.', 'error');
+        results.innerHTML = '<div class="empty">Não foi possível carregar os vídeos deste canal. Experimenta novamente.</div>';
+      }
+    }
+
+    function returnToSearchResults() {
+      if (activeController) activeController.abort();
+      pageMode = 'search';
+      currentChannelId = '';
+      channelPanel.classList.remove('visible');
+      hero.hidden = false;
+      chips.hidden = false;
+      resultsTitle.textContent = currentQuery ? 'Resultados para “' + currentQuery + '”' : 'Vídeos';
+      renderVideos(lastSearchVideos);
+      pagination.hidden = !currentQuery;
+      previousPage.disabled = currentPage <= 1;
+      nextPage.disabled = lastSearchVideos.length < 10;
+      pageLabel.textContent = 'Página ' + currentPage;
+      setStatus(currentQuery ? 'Voltaste aos resultados da pesquisa.' : 'Escreve o que procuras ou escolhe uma sugestão para começar.');
     }
 
     function playVideo(video) {
@@ -271,7 +478,10 @@
       }
       player.src = activeInstance + '/embed/' + encodeURIComponent(id) + '?autoplay=1';
       nowTitle.textContent = video.title || 'A reproduzir';
-      nowAuthor.textContent = video.author || '';
+      const channelId = getChannelId(video);
+      playerChannel.textContent = video.author || 'Abrir canal';
+      playerChannel.hidden = !channelId;
+      playerChannel.onclick = () => openChannel(channelId);
       nowStats.textContent = formatCount(video.viewCount);
       playerSection.classList.add('visible');
       playerSection.scrollIntoView({ behavior:'smooth', block:'start' });
@@ -295,8 +505,13 @@
       setStatus('A procurar vídeos…');
 
       try {
+        pageMode = 'search';
+        channelPanel.classList.remove('visible');
+        hero.hidden = false;
+        chips.hidden = false;
         const videos = await fetchFromInstances(cleanQuery, page, controller);
         if (controller.signal.aborted) return;
+        lastSearchVideos = videos;
         renderVideos(videos);
         setStatus(videos.length ? 'Pesquisa concluída. Escolhe um vídeo para o reproduzir aqui.' : 'A pesquisa não encontrou resultados.', 'success');
         pagination.hidden = false;
@@ -338,6 +553,12 @@
       event.preventDefault();
       if (activeController) activeController.abort();
       input.value = '';
+      pageMode = 'search';
+      currentQuery = '';
+      lastSearchVideos = [];
+      channelPanel.classList.remove('visible');
+      hero.hidden = false;
+      chips.hidden = false;
       results.replaceChildren();
       resultsTitle.textContent = 'Vídeos';
       resultsCount.textContent = '';
