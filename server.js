@@ -110,13 +110,13 @@ function normalizeVideo(video, channelFallback = {}, channelType = 'videos') {
   const authorId = String(author.id || video.author_id || video.channel_id || channelFallback.id || '');
   const rawDuration = firstText(video.duration?.text, video.length_text, video.duration,
     ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => Array.from(x.badges || []).map(b => b.text)) : []));
-  const parsedDuration = rawDuration.match(/^(?:(\\d+):)?(\\d{1,2}):(\\d{2})$/);
+  const parsedDuration = rawDuration.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
   const secondsFromText = parsedDuration ? (Number(parsedDuration[1] || 0) * 3600 + Number(parsedDuration[2]) * 60 + Number(parsedDuration[3])) : 0;
   const labels = collectStatusLabels(video);
   const statusText = labels.join(' ').toLowerCase();
-  const isLive = Boolean(video.is_live || /\\b(live|ao vivo|em direto|transmissão ao vivo)\\b/i.test(statusText));
+  const isLive = Boolean(video.is_live || /\b(live|ao vivo|em direto|transmissão ao vivo)\b/i.test(statusText));
   const isUpcoming = Boolean(video.is_upcoming || video.upcoming ||
-    /\\b(upcoming|agendada|agendado|estreia em breve|a começar)\\b/i.test(statusText));
+    /\b(upcoming|agendada|agendado|estreia em breve|a começar)\b/i.test(statusText));
   const isPremiere = Boolean(video.is_premiere);
   return {
     type: 'video', contentType: channelType, title: title || 'Vídeo sem título', videoId,
