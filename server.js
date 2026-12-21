@@ -241,6 +241,10 @@ async function getChannel(channelId, page, type = 'videos') {
     const channelInfo = mapChannel(baseChannel);
     channelInfo.id = channelId;
 
+    // Consulta o destino /live para mostrar o separador mesmo em canais sem arquivo de lives.
+    const currentLive = await resolveCurrentLiveVideo(client, channelInfo);
+    if (currentLive) channelInfo.tabs.live = true;
+
     if (!channelInfo.tabs[selectedTab.key] && type !== 'live') {
       return { channel: channelInfo, videos: [], hasNext: false };
     }
@@ -252,14 +256,10 @@ async function getChannel(channelId, page, type = 'videos') {
       videos = normalizeVideos(feed.videos, channelInfo, type);
     }
 
-    if (type === 'live') {
-      const currentLive = await resolveCurrentLiveVideo(client, channelInfo);
-      if (currentLive) {
-        channelInfo.tabs.live = true;
-        const existingIndex = videos.findIndex(video => video.videoId === currentLive.videoId);
-        if (existingIndex >= 0) videos[existingIndex] = currentLive;
-        else videos.unshift(currentLive);
-      }
+    if (type === 'live' && currentLive) {
+      const existingIndex = videos.findIndex(video => video.videoId === currentLive.videoId);
+      if (existingIndex >= 0) videos[existingIndex] = currentLive;
+      else videos.unshift(currentLive);
     }
 
     state = {
