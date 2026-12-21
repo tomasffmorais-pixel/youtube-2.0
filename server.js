@@ -71,23 +71,53 @@ function firstText(...values) {
   }
   return '';
 }
+function collectStatusLabels(video) {
+  const labels = [];
+  const add = value => {
+    const text = textOf(value);
+    if (text) labels.push(text);
+  };
+  const overlays = [
+    ...(Array.from(video.thumbnail_overlays || [])),
+    ...(Array.from(video.content_image && video.content_image.overlays || []))
+  ];
+  for (const overlay of overlays) {
+    add(overlay.text);
+    for (const badge of Array.from(overlay.badges || [])) add(badge.text || badge.label);
+  }
+  for (const badge of Array.from(video.badges || [])) add(badge.text || badge.label);
+  const rows = video.metadata && video.metadata.metadata && video.metadata.metadata.metadata_rows || [];
+  for (const row of Array.from(rows)) {
+    add(row.title);
+    for (const item of Array.from(row.contents || [])) add(item);
+  }
+  return labels;
+}
 function normalizeVideo(video, channelFallback = {}, channelType = 'videos') {
   if (!video) return null;
   const videoId = String(video.video_id || video.id || video.content_id || video.endpoint?.payload?.videoId || '');
   if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
   const author = video.author && typeof video.author === 'object' ? video.author : {};
   const metadata = video.metadata || {};
+  const thumbnailView = video.content_image && video.content_image.image;
   const thumbnails = Array.isArray(video.thumbnails) ? video.thumbnails :
-    (video.content_image && Array.isArray(video.content_image.image) ? video.content_image.image : []);
+    (thumbnailView ? Array.from(thumbnailView) : []);
   const authorThumbnails = Array.isArray(author.thumbnails) ? author.thumbnails :
     (Array.isArray(channelFallback.authorThumbnails) ? channelFallback.authorThumbnails : []);
   const durationValue = video.duration && Number(video.duration.seconds || 0);
   const title = firstText(video.title, metadata.title, video.headline, video.accessibility?.accessibilityData?.label);
   const authorName = firstText(author.name, video.author, video.author_name, channelFallback.name);
   const authorId = String(author.id || video.author_id || video.channel_id || channelFallback.id || '');
-  const rawDuration = firstText(video.duration?.text, video.duration, ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => x.badges || []).map(x => x.text) : []));
-  const parsedDuration = rawDuration.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+  const rawDuration = firstText(video.duration?.text, video.length_text, video.duration,
+    ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => Array.from(x.badges || []).map(b => b.text)) : []));
+  const parsedDuration = rawDuration.match(/^(?:(\\d+):)?(\\d{1,2}):(\\d{2})$/);
   const secondsFromText = parsedDuration ? (Number(parsedDuration[1] || 0) * 3600 + Number(parsedDuration[2]) * 60 + Number(parsedDuration[3])) : 0;
+  const labels = collectStatusLabels(video);
+  const statusText = labels.join(' ').toLowerCase();
+  const isLive = Boolean(video.is_live || /\\b(live|ao vivo|em direto|transmissão ao vivo)\\b/i.test(statusText));
+  const isUpcoming = Boolean(video.is_upcoming || video.upcoming ||
+    /\\b(upcoming|agendada|agendado|estreia em breve|a começar)\\b/i.test(statusText));
+  const isPremiere = Boolean(video.is_premiere);
   return {
     type: 'video', contentType: channelType, title: title || 'Vídeo sem título', videoId,
     author: authorName, authorId,
@@ -98,7 +128,11 @@ function normalizeVideo(video, channelFallback = {}, channelType = 'videos') {
     viewCount: parseCount(video.view_count || video.short_view_count || video.views || metadata.view_count),
     publishedText: firstText(video.published, video.published_time, video.publishedText),
     lengthSeconds: Number.isFinite(durationValue) && durationValue > 0 ? durationValue : secondsFromText,
-    liveNow: channelType === 'live' || Boolean(video.is_live || video.is_upcoming)
+    liveNow: isLive,
+    isUpcoming,
+    isPremiere,
+    liveListing: channelType === 'live',
+    liveState: isLive ? 'live' : isUpcoming ? 'upcoming' : channelType === 'live' ? 'stream' : 'video'
   };
 }
 function normalizeVideos(nodes, channelFallback = {}, channelType = 'videos') {
