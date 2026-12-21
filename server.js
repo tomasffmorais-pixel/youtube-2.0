@@ -286,5 +286,45 @@ server.listen(PORT, HOST, () => {
     providerStatus = 'temporariamente indisponível';
     console.error('[YouTube.js] teste inicial falhou:', error && error.message ? error.message : error);
   });
+
+  // Diagnóstico temporário: confirmar o formato real que o separador Em direto devolve.
+  const diagnosticChannels = [
+    'UC7mujbslC-jQMK54HImE3GQ',
+    'UCtpnpcN0iBupTk3MtWPzZrQ'
+  ];
+  getYouTube().then(async client => {
+    for (const id of diagnosticChannels) {
+      try {
+        const channel = await client.getChannel(id);
+        const liveFeed = await channel.getLiveStreams();
+        const samples = Array.from(liveFeed.videos || []).slice(0, 12).map(item => {
+          const overlays = Array.from(item.thumbnail_overlays || []).map(x => ({
+            type: x.type, style: x.style, text: textOf(x.text), icon: x.icon_type
+          }));
+          const badges = Array.from(item.badges || []).map(x => ({
+            type: x.type, style: x.style, label: x.label, text: textOf(x.text)
+          }));
+          const contentOverlays = Array.from(item.content_image?.overlays || []).map(x => ({
+            type: x.type, style: x.style, text: textOf(x.text),
+            badges: Array.from(x.badges || []).map(b => ({style:b.style,label:b.label,text:textOf(b.text)}))
+          }));
+          return {
+            nodeType: item.type,
+            id: item.video_id || item.content_id || item.id || '',
+            title: textOf(item.title) || textOf(item.metadata?.title),
+            is_live: item.is_live,
+            is_upcoming: item.is_upcoming,
+            content_type: item.content_type,
+            duration: textOf(item.length_text || item.duration?.text),
+            badges, overlays, contentOverlays,
+            keys: Object.keys(item).slice(0, 35)
+          };
+        });
+        console.log('[LIVE_DIAGNOSTIC] ' + id + ' ' + JSON.stringify(samples));
+      } catch (error) {
+        console.error('[LIVE_DIAGNOSTIC] ' + id + ' falhou: ' + (error?.message || error));
+      }
+    }
+  }).catch(error => console.error('[LIVE_DIAGNOSTIC] inicialização falhou: ' + (error?.message || error)));
 });
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
