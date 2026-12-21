@@ -60,7 +60,15 @@ async function proxyApi(req, res, requestUrl) {
       }
 
       const contentType = upstream.headers.get('content-type') || 'application/json; charset=utf-8';
-      const payload = Buffer.from(await upstream.arrayBuffer());
+      const payload = await upstream.text();
+      try {
+        JSON.parse(payload);
+      } catch {
+        clearTimeout(timeout);
+        errors.push(base + ' devolveu uma resposta que não é JSON');
+        console.warn('[proxy] ' + base + ' devolveu conteúdo inválido em ' + targetPath);
+        continue;
+      }
 
       clearTimeout(timeout);
       res.statusCode = 200;
