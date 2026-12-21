@@ -86,7 +86,7 @@ function normalizeVideo(video, channelFallback = {}, channelType = 'videos') {
   const authorName = firstText(author.name, video.author, video.author_name, channelFallback.name);
   const authorId = String(author.id || video.author_id || video.channel_id || channelFallback.id || '');
   const rawDuration = firstText(video.duration?.text, video.duration, ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => x.badges || []).map(x => x.text) : []));
-  const parsedDuration = rawDuration.match(/^(?:(\\d+):)?(\\d{1,2}):(\\d{2})$/);
+  const parsedDuration = rawDuration.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
   const secondsFromText = parsedDuration ? (Number(parsedDuration[1] || 0) * 3600 + Number(parsedDuration[2]) * 60 + Number(parsedDuration[3])) : 0;
   return {
     type: 'video', contentType: channelType, title: title || 'Vídeo sem título', videoId,
