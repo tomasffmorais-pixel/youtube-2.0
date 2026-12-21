@@ -33,7 +33,7 @@ async function getYouTube() {
     youtubePromise = (async () => {
       const library = await import('youtubei.js');
       return library.Innertube.create({
-        lang: 'pt-PT', location: 'PT', enable_safety_mode: true,
+        lang: 'pt-PT', location: 'PT', enable_safety_mode: false,
         retrieve_player: false, generate_session_locally: true, enable_session_cache: true
       });
     })().catch(error => { youtubePromise = null; throw error; });
@@ -64,31 +64,46 @@ function parseCount(value) {
     suffix === 'mi' || suffix === 'm' ? 1000000 : suffix === 'b' ? 1000000000 : 1;
   return Math.round(number * multiplier);
 }
-function normalizeVideo(video) {
+function firstText(...values) {
+  for (const value of values) {
+    const text = textOf(value);
+    if (text) return text;
+  }
+  return '';
+}
+function normalizeVideo(video, channelFallback = {}) {
   if (!video) return null;
-  const videoId = String(video.video_id || video.id || '');
+  const videoId = String(video.video_id || video.id || video.content_id || '');
   if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
-  const author = video.author || {};
-  const thumbnails = Array.isArray(video.thumbnails) ? video.thumbnails : [];
-  const authorThumbnails = Array.isArray(author.thumbnails) ? author.thumbnails : [];
-  const duration = video.duration && Number(video.duration.seconds || 0);
+  const author = video.author && typeof video.author === 'object' ? video.author : {};
+  const metadata = video.metadata || {};
+  const thumbnails = Array.isArray(video.thumbnails) ? video.thumbnails :
+    (video.content_image && Array.isArray(video.content_image.image) ? video.content_image.image : []);
+  const authorThumbnails = Array.isArray(author.thumbnails) ? author.thumbnails :
+    (Array.isArray(channelFallback.authorThumbnails) ? channelFallback.authorThumbnails : []);
+  const durationValue = video.duration && Number(video.duration.seconds || 0);
+  const title = firstText(video.title, metadata.title, video.headline);
+  const authorName = firstText(author.name, video.author, video.author_name, channelFallback.name);
+  const authorId = String(author.id || video.author_id || video.channel_id || channelFallback.id || '');
+  const rawDuration = firstText(video.duration, ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => x.badges || []).map(x => x.text) : []));
+  const parsedDuration = rawDuration.match(/^(?:(\\d+):)?(\\d{1,2}):(\\d{2})$/);
+  const secondsFromText = parsedDuration ? (Number(parsedDuration[1] || 0) * 3600 + Number(parsedDuration[2]) * 60 + Number(parsedDuration[3])) : 0;
   return {
-    type: 'video', title: textOf(video.title) || 'Vídeo sem título', videoId,
-    author: String(author.name || ''), authorId: String(author.id || ''),
-    authorUrl: String(author.url || (author.id ? '/channel/' + author.id : '')),
+    type: 'video', title: title || 'Vídeo sem título', videoId,
+    author: authorName, authorId,
+    authorUrl: String(author.url || (authorId ? '/channel/' + authorId : '')),
     authorThumbnails: authorThumbnails.map(item => ({ url: item.url })).filter(item => item.url),
-    videoThumbnails: thumbnails.map(item => ({
-      quality: Number(item.width || 0) >= 1280 ? 'maxres' : Number(item.width || 0) >= 640 ? 'high' : 'medium',
-      url: item.url
-    })).filter(item => item.url),
-    description: textOf(video.description) || '',
-    viewCount: parseCount(video.view_count || video.short_view_count),
-    publishedText: textOf(video.published),
-    lengthSeconds: Number.isFinite(duration) ? duration : 0,
-    liveNow: Boolean(video.is_live)
+    videoThumbnails: thumbnails.map(item => ({ quality: Number(item.width || 0) >= 1280 ? 'maxres' : Number(item.width || 0) >= 640 ? 'high' : 'medium', url: item.url })).filter(item => item.url),
+    description: firstText(video.description, metadata.description) || '',
+    viewCount: parseCount(video.view_count || video.short_view_count || metadata.view_count),
+    publishedText: firstText(video.published, video.published_time, video.publishedText),
+    lengthSeconds: Number.isFinite(durationValue) && durationValue > 0 ? durationValue : secondsFromText,
+    liveNow: Boolean(video.is_live || video.is_upcoming)
   };
 }
-function normalizeVideos(nodes) { return Array.from(nodes || []).map(normalizeVideo).filter(Boolean); }
+function normalizeVideos(nodes, channelFallback = {}) {
+  return Array.from(nodes || []).map(video => normalizeVideo(video, channelFallback)).filter(Boolean);
+}
 function trimSessions(map, maxEntries = 50) {
   while (map.size > maxEntries) map.delete(map.keys().next().value);
 }
@@ -99,7 +114,7 @@ function mapChannel(channel) {
     (header.author && header.author.name) || 'Canal';
   const avatarList = metadata.avatar || metadata.thumbnail || (header.avatar && header.avatar.thumbnails) || [];
   return {
-    author: String(name), name: String(name), subCount: 0,
+    author: String(name), name: String(name), subCount: parseCount(metadata.subscriber_count || header.subscriber_count || channel.subscriber_count),
     description: String(metadata.description || ''),
     authorThumbnails: Array.from(avatarList).map(item => ({ url: item.url })).filter(item => item.url),
     verified: false, bannerUrl: ''
@@ -116,7 +131,7 @@ async function searchVideos(query, page) {
   } else if (page > state.pages.length + 1) return { videos: [], hasNext: false };
   while (state.pages.length < page && state.feed && state.feed.has_continuation) {
     state.feed = await state.feed.getContinuation();
-    state.pages.push(normalizeVideos(state.feed.videos));
+    state.pages.push(normalizeVideos(state.feed.videos, state.channel));
   }
   const videos = state.pages[page - 1] || [];
   const hasNext = page < state.pages.length ||
@@ -130,7 +145,9 @@ async function getChannel(channelId, page) {
   if (page === 1 || !state) {
     const channel = await client.getChannel(channelId);
     const feed = await channel.getVideos();
-    state = { channel: mapChannel(channel), feed, pages: [normalizeVideos(feed.videos)] };
+    const channelInfo = mapChannel(channel);
+    channelInfo.id = channelId;
+    state = { channel: channelInfo, feed, pages: [normalizeVideos(feed.videos, channelInfo)] };
     channelSessions.set(channelId, state);
     trimSessions(channelSessions);
   } else if (page > state.pages.length + 1) return { channel: state.channel, videos: [], hasNext: false };
