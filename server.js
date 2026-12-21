@@ -106,8 +106,9 @@ async function requestPiped(apiPath, preferredInstance = '') {
 
 function channelIdFromUrl(value) {
   if (!value) return '';
-  const match = String(value).match(/\\/channel\\/([a-zA-Z0-9_-]+)/);
-  return match ? match[1] : '';
+  const parts = String(value).split('/').filter(Boolean);
+  const channelIndex = parts.indexOf('channel');
+  return channelIndex >= 0 ? (parts[channelIndex + 1] || '') : '';
 }
 
 function videoIdFromUrl(value) {
@@ -251,10 +252,13 @@ async function proxyApi(req, res, requestUrl) {
     }
   }
 
-  const channelMatch = requestUrl.pathname.match(/^\\/api\\/v1\\/channels\\/([a-zA-Z0-9_-]{10,64})$/);
-  if (channelMatch) {
-    const channelId = channelMatch[1];
-    const page = Math.max(1, Math.min(100, Number(requestUrl.searchParams.get('page') || 1)));
+  const channelPrefix = '/api/v1/channels/';
+  if (requestUrl.pathname.startsWith(channelPrefix)) {
+    const channelId = requestUrl.pathname.slice(channelPrefix.length);
+    if (!/^[a-zA-Z0-9_-]{10,64}$/.test(channelId)) {
+      return sendJson(res, 400, { error: 'Identificador de canal inválido.' });
+    }
+    const page = Math.max(1, Math.min(100, Number(requestUrl.searchParams.get('page') || 1) || 1));
     try {
       const result = await getChannel(channelId, page);
       return sendJson(res, 200, {
@@ -270,10 +274,14 @@ async function proxyApi(req, res, requestUrl) {
     }
   }
 
-  const streamMatch = requestUrl.pathname.match(/^\\/api\\/v1\\/streams\\/([a-zA-Z0-9_-]{11})$/);
-  if (streamMatch) {
+  const streamPrefix = '/api/v1/streams/';
+  if (requestUrl.pathname.startsWith(streamPrefix)) {
+    const videoId = requestUrl.pathname.slice(streamPrefix.length);
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+      return sendJson(res, 400, { error: 'Identificador de vídeo inválido.' });
+    }
     try {
-      const result = await requestPiped('/streams/' + streamMatch[1]);
+      const result = await requestPiped('/streams/' + videoId);
       return sendJson(res, 200, result.data, result.base);
     } catch (error) {
       return sendJson(res, 502, {
