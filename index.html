@@ -60,6 +60,13 @@
     .thumb { display:block; width:100%; height:100%; object-fit:cover; transition:transform .2s ease; }
     .video-open:hover .thumb { transform:scale(1.035); }
     .duration { position:absolute; right:8px; bottom:8px; border-radius:5px; padding:2px 6px; background:rgba(0,0,0,.82); color:#fff; font-size:12px; font-weight:700; }
+    .live-badge { position:absolute; left:8px; top:8px; border-radius:5px; padding:3px 7px; background:#d21f36; color:#fff; font-size:11px; font-weight:800; letter-spacing:.35px; }
+    .live-badge.upcoming { background:#8157bd; }
+    .live-badge.stream { background:#343434; }
+    .player-state { display:inline-block; margin:4px 0 8px; border-radius:6px; padding:4px 8px; background:#d21f36; color:white; font-size:12px; font-weight:800; letter-spacing:.3px; }
+    .player-state.upcoming { background:#8157bd; }
+    .player-state.stream { background:#343434; }
+    .player-note { color:var(--muted); font-size:12px; margin:10px 0 0; }
     .video-info { display:flex; gap:11px; padding:11px 2px 0; }
     .video-avatar { flex:0 0 38px; width:38px; height:38px; display:grid; place-items:center; border-radius:50%; background:#333; color:#ddd; font-weight:700; border:0; padding:0; overflow:hidden; }
     .video-avatar img { width:100%; height:100%; object-fit:cover; }
@@ -137,8 +144,10 @@
         <iframe id="video-player" class="player-frame" title="Vídeo selecionado" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
         <div class="now-playing">
           <h2 id="now-title">A reproduzir</h2>
+          <span id="player-state" class="player-state" hidden></span>
           <button type="button" class="channel-link player-channel-link" id="player-channel" hidden></button>
           <p id="now-stats"></p>
+          <p class="player-note">A reprodução dentro do site depende de a transmissão permitir vídeos incorporados.</p>
           <button type="button" class="close-player" id="close-player">Fechar leitor</button>
         </div>
       </div>
@@ -202,6 +211,7 @@
     const player = document.getElementById('video-player');
     const nowTitle = document.getElementById('now-title');
     const nowStats = document.getElementById('now-stats');
+    const playerState = document.getElementById('player-state');
     const playerChannel = document.getElementById('player-channel');
     const channelPanel = document.getElementById('channel-panel');
     const channelAvatar = document.getElementById('channel-avatar');
@@ -300,7 +310,7 @@
       results.replaceChildren();
       resultsCount.textContent = videos.length ? videos.length + ' resultados nesta página' : '';
       if (!videos.length) {
-        results.innerHTML = '<div class="empty">Não foram encontrados vídeos. Experimenta outras palavras.</div>';
+        results.innerHTML = '<div class="empty">Não foram encontrados conteúdos nesta página. Experimenta novamente mais tarde.</div>';
         return;
       }
 
@@ -309,20 +319,30 @@
         const card = document.createElement('article');
         card.className = 'video-card';
         const title = escapeHTML(video.title || 'Vídeo sem título');
-        const author = escapeHTML(video.author || 'Canal desconhecido');
         const views = escapeHTML(formatCount(video.viewCount));
         const published = escapeHTML(video.publishedText || '');
-        const duration = escapeHTML(formatDuration(video.lengthSeconds));
         const initial = escapeHTML((video.author || 'V').trim().charAt(0).toUpperCase());
         const thumbnail = escapeHTML(thumbnailFor(video));
         const channelId = getChannelId(video);
         const avatarUrl = getChannelAvatar(video);
+        const isLive = Boolean(video.liveNow);
+        const isUpcoming = Boolean(video.isUpcoming);
+        const isLiveItem = Boolean(video.liveListing || video.liveState === 'stream');
+        const badge = isLive
+          ? '<span class="live-badge">● AO VIVO</span>'
+          : isUpcoming
+            ? '<span class="live-badge upcoming">AGENDADA</span>'
+            : isLiveItem
+              ? '<span class="live-badge stream">TRANSMISSÃO</span>'
+              : (Number(video.lengthSeconds) > 0
+                ? '<span class="duration">' + escapeHTML(formatDuration(video.lengthSeconds)) + '</span>'
+                : '');
         const openButton = document.createElement('button');
         openButton.type = 'button';
         openButton.className = 'video-open';
-        openButton.setAttribute('aria-label', 'Reproduzir ' + (video.title || 'vídeo'));
+        openButton.setAttribute('aria-label', (isLive || isUpcoming || isLiveItem ? 'Ver transmissão ' : 'Reproduzir ') + (video.title || 'vídeo'));
         openButton.innerHTML =
-          '<div class="thumb-wrap"><img class="thumb" loading="lazy" src="' + thumbnail + '" alt="" referrerpolicy="no-referrer"><span class="duration">' + duration + '</span></div>' +
+          '<div class="thumb-wrap"><img class="thumb" loading="lazy" src="' + thumbnail + '" alt="" referrerpolicy="no-referrer">' + badge + '</div>' +
           '<div class="video-info"><div class="video-copy" style="padding-left:2px">' +
           '<p class="video-title">' + title + '</p></div></div>';
         openButton.addEventListener('click', () => playVideo(video));
@@ -485,16 +505,45 @@
         setStatus('Este vídeo não tem um identificador válido.', 'error');
         return;
       }
-      nowTitle.textContent = video.title || 'A reproduzir';
+      const isLive = Boolean(video.liveNow);
+      const isUpcoming = Boolean(video.isUpcoming);
+      const isLiveItem = Boolean(video.liveListing || video.liveState === 'stream');
+      nowTitle.textContent = isLive
+        ? 'Em direto: ' + (video.title || 'Transmissão')
+        : isUpcoming
+          ? 'Transmissão agendada: ' + (video.title || 'Live')
+          : video.title || 'A reproduzir';
+
+      playerState.hidden = !(isLive || isUpcoming || isLiveItem);
+      playerState.className = 'player-state' + (isUpcoming ? ' upcoming' : (!isLive && isLiveItem ? ' stream' : ''));
+      playerState.textContent = isLive
+        ? '● AO VIVO'
+        : isUpcoming
+          ? 'TRANSMISSÃO AGENDADA'
+          : isLiveItem ? 'TRANSMISSÃO' : '';
+
       const channelId = getChannelId(video);
       playerChannel.textContent = video.author || 'Abrir canal';
       playerChannel.hidden = !channelId;
       playerChannel.onclick = () => openChannel(channelId);
-      nowStats.textContent = formatCount(video.viewCount);
-      player.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) + '?autoplay=1&rel=0';
+      nowStats.textContent = isUpcoming
+        ? 'Esta transmissão ainda não começou.'
+        : (isLive ? 'A transmissão está marcada como em direto. ' : '') + formatCount(video.viewCount);
+
+      const autoplay = isUpcoming ? '0' : '1';
+      player.title = (isLive || isUpcoming || isLiveItem ? 'Transmissão: ' : 'Vídeo: ') + (video.title || '');
+      player.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) +
+        '?autoplay=' + autoplay + '&controls=1&rel=0&playsinline=1';
       playerSection.classList.add('visible');
       playerSection.scrollIntoView({ behavior:'smooth', block:'start' });
-      setStatus('Vídeo aberto no leitor incorporado do PlayHub.', 'success');
+      setStatus(isUpcoming
+        ? 'A transmissão está agendada. O leitor incorporado mostra a página da live até começar.'
+        : isLive
+          ? 'A ligar à transmissão em direto no leitor do PlayHub…'
+          : isLiveItem
+            ? 'A abrir a transmissão no leitor incorporado do PlayHub…'
+            : 'Vídeo aberto no leitor incorporado do PlayHub.',
+        'success');
     }
 
     async function search(query, page = 1) {
