@@ -173,12 +173,10 @@
   </footer>
 
   <script>
-    const INSTANCES = [
-      'https://inv.nadeko.net',
-      'https://invidious.nerdvpn.de',
-      'https://yt.chocolatemoo53.com',
-      'https://invidious.tiekoetter.com'
-    ];
+    // Em produção, o site usa o proxy do próprio PlayHub para evitar bloqueios CORS.
+    const API_BASE = location.hostname === 'youtube-sem-conta.onrender.com'
+      ? 'https://playhub-search.onrender.com'
+      : '';
 
     const form = document.getElementById('search-form');
     const input = document.getElementById('search-input');
@@ -210,7 +208,7 @@
     let currentPage = 1;
     let lastSearchPage = 1;
     let activeController = null;
-    let activeInstance = INSTANCES[0];
+    let activeInstance = 'https://invidious.nerdvpn.de';
     let pageMode = 'search';
     let currentChannelId = '';
     let lastSearchVideos = [];
@@ -252,29 +250,20 @@
     }
 
     async function fetchFromInstances(query, page, controller) {
-      const errors = [];
-      for (const base of INSTANCES) {
-        if (controller.signal.aborted) throw new DOMException('Pedido cancelado', 'AbortError');
-        try {
-          const endpoint = base + '/api/v1/search?q=' + encodeURIComponent(query) +
-            '&type=video&page=' + page + '&region=PT';
-          const response = await fetch(endpoint, {
-            method:'GET',
-            headers:{ 'Accept':'application/json' },
-            signal:controller.signal,
-            mode:'cors'
-          });
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          const data = await response.json();
-          if (!Array.isArray(data)) throw new Error('Resposta inesperada');
-          activeInstance = base;
-          return data.filter(item => item && item.type === 'video' && item.videoId);
-        } catch (error) {
-          if (error.name === 'AbortError') throw error;
-          errors.push(base.replace('https://','') + ': ' + (error.message || 'indisponível'));
-        }
-      }
-      throw new Error('Não foi possível contactar os serviços de pesquisa. ' + errors.join(' · '));
+      if (controller.signal.aborted) throw new DOMException('Pedido cancelado', 'AbortError');
+      const endpoint = API_BASE + '/api/v1/search?q=' + encodeURIComponent(query) +
+        '&type=video&page=' + page + '&region=PT';
+      const response = await fetch(endpoint, {
+        method:'GET',
+        headers:{ 'Accept':'application/json' },
+        signal:controller.signal
+      });
+      if (!response.ok) throw new Error('Pesquisa indisponível (HTTP ' + response.status + ').');
+      const instance = response.headers.get('X-PlayHub-Instance');
+      if (instance) activeInstance = instance;
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('O serviço devolveu resultados num formato inesperado.');
+      return data.filter(item => item && item.type === 'video' && item.videoId);
     }
 
     function getChannelId(video) {
@@ -361,26 +350,16 @@
     }
 
     async function requestFromInstances(path, controller) {
-      const errors = [];
-      for (const base of [activeInstance, ...INSTANCES.filter(item => item !== activeInstance)]) {
-        if (controller.signal.aborted) throw new DOMException('Pedido cancelado', 'AbortError');
-        try {
-          const response = await fetch(base + path, {
-            method:'GET',
-            headers:{ 'Accept':'application/json' },
-            signal:controller.signal,
-            mode:'cors'
-          });
-          if (!response.ok) throw new Error('HTTP ' + response.status);
-          const data = await response.json();
-          activeInstance = base;
-          return data;
-        } catch (error) {
-          if (error.name === 'AbortError') throw error;
-          errors.push(base.replace('https://','') + ': ' + (error.message || 'indisponível'));
-        }
-      }
-      throw new Error(errors.join(' · ') || 'Serviço indisponível');
+      if (controller.signal.aborted) throw new DOMException('Pedido cancelado', 'AbortError');
+      const response = await fetch(API_BASE + path, {
+        method:'GET',
+        headers:{ 'Accept':'application/json' },
+        signal:controller.signal
+      });
+      if (!response.ok) throw new Error('Pedido ao canal indisponível (HTTP ' + response.status + ').');
+      const instance = response.headers.get('X-PlayHub-Instance');
+      if (instance) activeInstance = instance;
+      return response.json();
     }
 
     async function openChannel(channelId, page = 1) {
