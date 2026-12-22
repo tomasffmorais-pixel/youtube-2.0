@@ -105,6 +105,7 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       <button class="chip" type="button" data-query="desporto">⚽ Desporto</button>
       <button class="chip" type="button" data-query="curiosidades">✨ Curiosidades</button>
       <button class="chip" type="button" data-query="tutoriais">📚 Tutoriais</button>
+      <button class="chip" type="button" data-channel-id="UCnYz3VOkNoZaAB1lgO_UApA">🎬 Cortes do Suetam</button>
     </div>
     <div class="search-filters" id="search-filters" role="group" aria-label="Filtros de pesquisa">
       <button type="button" class="filter-chip active" data-search-filter="all" aria-pressed="true">Todos</button>
@@ -873,6 +874,10 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
 
     document.querySelectorAll('[data-query]').forEach(button => {
       button.addEventListener('click', () => search(button.dataset.query, 1));
+    });
+
+    document.querySelectorAll('[data-channel-id]').forEach(button => {
+      button.addEventListener('click', () => openChannel(button.dataset.channelId, 1, 'videos'));
     });
 
     previousPage.addEventListener('click', () => {

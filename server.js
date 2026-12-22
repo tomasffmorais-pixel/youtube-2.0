@@ -141,6 +141,41 @@ function normalizeVideos(nodes, channelFallback = {}, channelType = 'videos') {
 function trimSessions(map, maxEntries = 50) {
   while (map.size > maxEntries) map.delete(map.keys().next().value);
 }
+
+async function preferNewestChannelVideos(feed, channelId) {
+  const isNewest = value => {
+    const label = String(value || '').trim().toLowerCase();
+    return label.includes('latest') || label.includes('newest') ||
+      label.includes('recent') || label.includes('mais recente');
+  };
+
+  const primaryFilters = Array.from(feed && feed.filters || []);
+  const latestFilter = primaryFilters.find(isNewest);
+  if (latestFilter && feed && typeof feed.applyFilter === 'function') {
+    try {
+      const filtered = await feed.applyFilter(latestFilter);
+      console.log('[PlayHub] canal ' + channelId + ': filtro de vídeos mais recentes = ' + latestFilter);
+      return filtered;
+    } catch (error) {
+      console.warn('[PlayHub] não foi possível aplicar o filtro mais recente ao canal ' + channelId + ':', error && error.message ? error.message : error);
+    }
+  }
+
+  const sortFilters = Array.from(feed && feed.sort_filters || []);
+  const latestSort = sortFilters.find(isNewest);
+  if (latestSort && feed && typeof feed.applySort === 'function') {
+    try {
+      const sorted = await feed.applySort(latestSort);
+      console.log('[PlayHub] canal ' + channelId + ': ordenação de vídeos mais recentes = ' + latestSort);
+      return sorted;
+    } catch (error) {
+      console.warn('[PlayHub] não foi possível ordenar o canal ' + channelId + ':', error && error.message ? error.message : error);
+    }
+  }
+  console.log('[PlayHub] canal ' + channelId + ': o YouTube não disponibilizou um filtro explícito de data.');
+  return feed;
+}
+
 function mapChannel(channel) {
   const metadata = channel && channel.metadata ? channel.metadata : {};
   const header = channel && channel.header ? channel.header : {};
@@ -262,6 +297,9 @@ async function getChannel(channelId, page, type = 'videos') {
     let videos = [];
     if (channelInfo.tabs[selectedTab.key]) {
       feed = await baseChannel[selectedTab.method]();
+      if (type === 'videos') {
+        feed = await preferNewestChannelVideos(feed, channelId);
+      }
       videos = normalizeVideos(feed.videos, channelInfo, type);
     }
 
