@@ -206,18 +206,27 @@ async function resolveCurrentLiveVideo(client, channelInfo) {
   trimSessions(liveNowSessions, 100);
   return currentLive;
 }
-async function searchVideos(query, page) {
+async function searchVideos(query, page, filter = 'all') {
   const client = await getYouTube();
-  let state = searchSessions.get(query);
+  const sessionKey = filter + ':' + query;
+  let state = searchSessions.get(sessionKey);
   if (page === 1 || !state) {
-    const feed = await client.search(query);
-    state = { feed, pages: [normalizeVideos(feed.videos)] };
-    searchSessions.set(query, state);
+    const filters = filter === 'recent'
+      ? { upload_date: 'week', type: 'video' }
+      : filter === 'live'
+        ? { type: 'video', features: ['live'] }
+        : null;
+    const feed = filters ? await client.search(query, filters) : await client.search(query);
+    state = {
+      feed,
+      pages: [normalizeVideos(feed.videos, {}, filter === 'live' ? 'live' : 'videos')]
+    };
+    searchSessions.set(sessionKey, state);
     trimSessions(searchSessions);
   } else if (page > state.pages.length + 1) return { videos: [], hasNext: false };
   while (state.pages.length < page && state.feed && state.feed.has_continuation) {
     state.feed = await state.feed.getContinuation();
-    state.pages.push(normalizeVideos(state.feed.videos));
+    state.pages.push(normalizeVideos(state.feed.videos, {}, filter === 'live' ? 'live' : 'videos'));
   }
   const videos = state.pages[page - 1] || [];
   const hasNext = page < state.pages.length ||
@@ -287,9 +296,11 @@ async function proxyApi(req, res, requestUrl) {
   if (requestUrl.pathname === '/api/v1/search') {
     const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 180);
     const page = Math.max(1, Math.min(20, Number(requestUrl.searchParams.get('page') || 1)));
+    const filter = String(requestUrl.searchParams.get('filter') || 'all').toLowerCase();
+    if (!['all', 'recent', 'live'].includes(filter)) return sendJson(res, 400, { error: 'Filtro de pesquisa inválido.' });
     if (!query) return sendJson(res, 400, { error: 'Escreve o que queres pesquisar.' });
     try {
-      const result = await searchVideos(query, page);
+      const result = await searchVideos(query, page, filter);
       return sendJson(res, 200, result, result.hasNext);
     } catch (error) {
       providerStatus = 'temporariamente indisponível';
