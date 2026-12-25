@@ -810,8 +810,14 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
         pageLabel.textContent = 'Página ' + page;
       } catch (error) {
         if (error.name === 'AbortError') return;
-        results.innerHTML = '<div class="empty">A pesquisa está temporariamente indisponível. Experimenta novamente daqui a pouco.</div>';
-        setStatus('Não foi possível carregar os resultados. O serviço de pesquisa está temporariamente indisponível; tenta novamente dentro de instantes.', 'error');
+        const message = error && error.message
+          ? error.message
+          : 'A pesquisa está temporariamente indisponível. Experimenta novamente daqui a pouco.';
+        const emptyState = document.createElement('div');
+        emptyState.className = 'empty';
+        emptyState.textContent = message;
+        results.replaceChildren(emptyState);
+        setStatus(message, 'error');
       } finally {
         if (activeController === controller) {
           searchButton.disabled = false;
