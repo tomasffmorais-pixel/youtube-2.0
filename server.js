@@ -25,7 +25,7 @@ function sendJson(res, status, value, hasNext = false) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Expose-Headers', 'X-PlayHub-Instance, X-PlayHub-Has-Next');
-  res.setHeader('X-PlayHub-Instance', 'YouTube.js');
+  res.setHeader('X-PlayHub-Instance', process.env.YOUTUBE_API_KEY ? 'YouTube Data API' : 'YouTube.js');
   res.setHeader('X-PlayHub-Has-Next', hasNext ? 'true' : 'false');
   res.end(JSON.stringify(value));
 }
@@ -241,7 +241,105 @@ async function resolveCurrentLiveVideo(client, channelInfo) {
   trimSessions(liveNowSessions, 100);
   return currentLive;
 }
+function normalizeDataApiVideo(item, channelType = 'videos') {
+  const videoId = String(item && item.id && item.id.videoId || '');
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
+  const snippet = item.snippet || {};
+  const channelId = String(snippet.channelId || '');
+  const thumbnails = Object.entries(snippet.thumbnails || {}).map(([quality, image]) => ({
+    quality,
+    url: image && image.url
+  })).filter(image => image.url);
+  const liveBroadcastContent = String(snippet.liveBroadcastContent || '').toLowerCase();
+  const isLive = liveBroadcastContent === 'live';
+  const isUpcoming = liveBroadcastContent === 'upcoming';
+  return {
+    type: 'video',
+    contentType: channelType,
+    title: String(snippet.title || 'Vídeo sem título'),
+    videoId,
+    author: String(snippet.channelTitle || 'Canal'),
+    authorId: channelId,
+    authorUrl: channelId ? '/channel/' + channelId : '',
+    authorThumbnails: [],
+    videoThumbnails: thumbnails,
+    description: String(snippet.description || ''),
+    viewCount: 0,
+    publishedText: snippet.publishedAt
+      ? 'Publicado em ' + new Date(snippet.publishedAt).toLocaleDateString('pt-PT')
+      : '',
+    lengthSeconds: 0,
+    liveNow: isLive,
+    isUpcoming,
+    isPremiere: false,
+    liveState: isLive ? 'live' : isUpcoming ? 'upcoming' : 'video'
+  };
+}
+
+async function searchWithDataApi(query, page, filter = 'all') {
+  const apiKey = String(process.env.YOUTUBE_API_KEY || '').trim();
+  if (!apiKey) throw new Error('A pesquisa oficial ainda não está configurada. Adiciona YOUTUBE_API_KEY nas variáveis do serviço playhub-search no Render.');
+
+  const sessionKey = 'data-api:' + filter + ':' + query;
+  let state = searchSessions.get(sessionKey);
+  if (page === 1 || !state) state = { pages: [], nextPageToken: '' };
+
+  while (state.pages.length < page) {
+    const params = new URLSearchParams({
+      key: apiKey,
+      part: 'snippet',
+      q: query,
+      type: 'video',
+      maxResults: '25',
+      regionCode: 'PT',
+      relevanceLanguage: 'pt',
+      safeSearch: 'strict',
+      videoEmbeddable: 'true'
+    });
+    if (state.nextPageToken) params.set('pageToken', state.nextPageToken);
+    if (filter === 'recent') {
+      params.set('order', 'date');
+      params.set('publishedAfter', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
+    } else if (filter === 'live') {
+      params.set('eventType', 'live');
+    }
+
+    const response = await fetch('https://www.googleapis.com/youtube/v3/search?' + params.toString(), {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const reason = String(data.error && data.error.errors && data.error.errors[0] && data.error.errors[0].reason || '');
+      if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded') {
+        throw new Error('A cota diária de pesquisas do YouTube foi atingida. Tenta novamente depois de a cota ser renovada.');
+      }
+      if (response.status === 403 || response.status === 400) {
+        throw new Error('A API do YouTube recusou a chave ou a configuração. Confirma YOUTUBE_API_KEY e a ativação da YouTube Data API v3 no Google Cloud.');
+      }
+      throw new Error('A API do YouTube respondeu com HTTP ' + response.status + '.');
+    }
+
+    state.pages.push((Array.isArray(data.items) ? data.items : [])
+      .map(item => normalizeDataApiVideo(item, filter === 'live' ? 'live' : 'videos'))
+      .filter(Boolean));
+    state.nextPageToken = String(data.nextPageToken || '');
+    if (!state.nextPageToken) break;
+  }
+
+  searchSessions.set(sessionKey, state);
+  trimSessions(searchSessions);
+  const videos = state.pages[page - 1] || [];
+  const hasNext = page < state.pages.length ||
+    (page === state.pages.length && Boolean(state.nextPageToken));
+  providerStatus = 'disponível';
+  return { videos, hasNext };
+}
+
 async function searchVideos(query, page, filter = 'all') {
+  if (String(process.env.YOUTUBE_API_KEY || '').trim()) return searchWithDataApi(query, page, filter);
+
   const client = await getYouTube();
   const sessionKey = filter + ':' + query;
   let state = searchSessions.get(sessionKey);
@@ -342,8 +440,13 @@ async function proxyApi(req, res, requestUrl) {
       return sendJson(res, 200, result, result.hasNext);
     } catch (error) {
       providerStatus = 'temporariamente indisponível';
-      console.error('[YouTube.js] erro na pesquisa:', error && error.message ? error.message : error);
-      return sendJson(res, 502, { error: 'A pesquisa está temporariamente indisponível. Tenta novamente mais tarde.' });
+      const detail = error && error.message ? error.message : String(error);
+      console.error('[PlayHub] erro na pesquisa:', detail);
+      const blockedByYouTube = !process.env.YOUTUBE_API_KEY && /status code 403/i.test(detail);
+      const message = blockedByYouTube
+        ? 'O YouTube está a bloquear os pedidos deste servidor. Para reativar a pesquisa, configura YOUTUBE_API_KEY com uma chave da YouTube Data API v3 no Render.'
+        : detail;
+      return sendJson(res, 502, { error: message });
     }
   }
   const channelPrefix = '/api/v1/channels/';
