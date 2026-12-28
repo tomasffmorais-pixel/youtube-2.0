@@ -522,6 +522,7 @@ async function searchWithInvidious(query, page, filter = 'all') {
   });
   if (filter === 'recent') params.set('date', 'week');
   if (filter === 'live') params.set('features', 'live');
+  if (filter === 'shorts') params.set('features', 'shorts');
 
   const result = await firstWorkingInstance(
     INVIDIOUS_PUBLIC_INSTANCES,
@@ -571,11 +572,13 @@ async function searchVideos(query, page, filter = 'all') {
         ? { upload_date: 'week', type: 'video' }
         : filter === 'live'
           ? { type: 'video', features: ['live'] }
-          : null;
+          : filter === 'shorts'
+            ? { type: 'video', features: ['shorts'] }
+            : null;
       const feed = filters ? await client.search(query, filters) : await client.search(query);
       state = {
         feed,
-        pages: [normalizeVideos(feed.videos, {}, filter === 'live' ? 'live' : 'videos')]
+        pages: [normalizeVideos(feed.videos, {}, filter === 'live' ? 'live' : filter === 'shorts' ? 'shorts' : 'videos')]
       };
       searchSessions.set(sessionKey, state);
       trimSessions(searchSessions);
@@ -710,7 +713,7 @@ async function proxyApi(req, res, requestUrl) {
     const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 180);
     const page = Math.max(1, Math.min(20, Number(requestUrl.searchParams.get('page') || 1)));
     const filter = String(requestUrl.searchParams.get('filter') || 'all').toLowerCase();
-    if (!['all', 'recent', 'live'].includes(filter)) return sendJson(res, 400, { error: 'Filtro de pesquisa inválido.' });
+    if (!['all', 'recent', 'live', 'shorts'].includes(filter)) return sendJson(res, 400, { error: 'Filtro de pesquisa inválido.' });
     if (!query) return sendJson(res, 400, { error: 'Escreve o que queres pesquisar.' });
     try {
       const result = await searchVideos(query, page, filter);
