@@ -138,6 +138,60 @@ body{background:#fff;color:#0f0f0f;font-family:Roboto,Arial,sans-serif}
 footer{background:#fff;border-color:#eee;color:#777}
 @media(max-width:1100px){.topbar{grid-template-columns:190px minmax(220px,1fr) 130px;padding:0 14px}.app-layout{grid-template-columns:190px minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.topbar{grid-template-columns:1fr auto;grid-template-rows:48px 46px;height:100px;padding:4px 12px}.topbar-actions{grid-column:2;grid-row:1}.searchbar{grid-column:1/-1;grid-row:2}.app-layout{display:block}.sidebar{top:100px;height:auto;padding:5px 8px}.main-content{padding:0 12px 30px}.chips{top:100px;padding:10px 2px}.grid{grid-template-columns:1fr;gap:24px}}
+ 
+/* Correspondência das duas referências: início em grelha e pesquisa em lista horizontal. */
+:root{color-scheme:light;--bg:#fff;--line:#e5e5e5;--text:#0f0f0f;--muted:#606060;--accent:#e62117;--sidebar:224px;--header:56px}
+body{background:#fff;color:#0f0f0f}
+.topbar{height:56px;grid-template-columns:224px minmax(280px,600px) minmax(130px,1fr);gap:0;padding:0 22px;background:#fff;border-bottom:1px solid #eee}
+.brand{color:#111}.brand-mark{background:#e62117}
+.searchbar input{background:#fff;color:#111;border-color:#c6c6c6}.searchbar button{background:#f8f8f8;color:#111;border-color:#c6c6c6}
+.voice-search{background:#f2f2f2;color:#111}
+.topbar-actions{gap:22px}
+.header-icon{position:relative;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:#111;font-size:22px}
+.header-icon:hover{background:#f2f2f2}
+.notification-count{position:absolute;top:1px;right:0;display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:12px;background:#c00;color:#fff;font-size:10px}
+.profile-button{width:32px;height:32px;border:0;border-radius:50%;background:#07599e;color:#fff;font-weight:600}
+.app-layout{grid-template-columns:224px minmax(0,1fr);background:#fff}
+.sidebar{top:56px;height:calc(100vh - 56px);padding:12px 8px;background:#fff;border:0}
+.side-nav{gap:2px}.side-item{min-height:40px;gap:22px;padding:0 12px;border-radius:22px;color:#111;font-size:14px}
+.side-item.active{background:#f1f1f1;font-weight:600}.side-item:hover{background:#f2f2f2}
+.side-icon{font-size:20px}.side-chevron{margin-left:auto;font-size:17px;color:#111}
+.side-subnav{margin:4px 0 8px 10px;padding-left:8px;border-left:1px solid #ddd}
+.side-divider{margin:10px;background:#e5e5e5}
+.main-content{max-width:none;padding:0 24px 40px;background:#fff}
+.hero{display:none}
+.chips{position:sticky;top:56px;z-index:8;gap:12px;margin:0 -4px 22px;padding:15px 4px 14px;background:#fff}
+.chip{padding:7px 13px;border-radius:8px;background:#f2f2f2;color:#111;font-size:14px;font-weight:600}
+.chip:hover{background:#e5e5e5}.chip:first-child{background:#0f0f0f;color:#fff}
+.search-filters{margin:0 0 16px}
+.filter-chip,.filter-refresh{border-color:#e5e5e5;background:#f2f2f2;color:#111}
+.filter-chip.active{background:#0f0f0f;border-color:#0f0f0f;color:#fff}
+.status{color:#606060}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 16px}
+.thumb-wrap{border-radius:10px;background:#eee}
+.video-title{color:#0f0f0f;font-size:14px;font-weight:600}
+.video-meta,.channel-link{color:#606060;font-size:12px}
+.video-avatar{background:#eee;color:#333}
+.player-section,.channel-panel,.history-panel{background:#fff;border:1px solid #e5e5e5}
+.close-player,.channel-back,.pagination button,.history-clear{background:#f2f2f2;color:#111;border-color:#e5e5e5}
+footer{background:#fff;border-color:#eee;color:#777}
+.app-layout.search-mode .chips{display:none}
+.app-layout.search-mode .search-filters{display:none}
+.app-layout.search-mode .main-content{padding-top:12px}
+.app-layout.search-mode .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1120px}
+.app-layout.search-mode .video-card{display:grid;grid-template-columns:minmax(320px,500px) minmax(0,1fr);align-items:start;gap:16px}
+.app-layout.search-mode .video-open{min-width:0}
+.app-layout.search-mode .thumb-wrap{aspect-ratio:16/9;border-radius:9px}
+.app-layout.search-mode .video-open>.video-info{display:none}
+.app-layout.search-mode .video-card>.video-info{padding:0;gap:12px}
+.app-layout.search-mode .video-card .video-copy{padding-top:2px}
+.app-layout.search-mode .video-card .video-title{display:-webkit-box;-webkit-line-clamp:3;margin:0 0 7px;font-size:16px;line-height:1.4}
+.app-layout.search-mode .video-card .channel-link{margin:7px 0 3px;font-size:12px}
+.app-layout.search-mode .video-card .video-meta{font-size:12px;line-height:1.6}
+.app-layout.search-mode .video-card .video-avatar{display:none}
+.app-layout.search-mode .status{margin:0 0 14px}
+@media(max-width:1100px){.topbar{grid-template-columns:190px minmax(220px,1fr) 130px;padding:0 14px}.app-layout{grid-template-columns:190px minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-layout.search-mode .video-card{grid-template-columns:minmax(260px,44%) minmax(0,1fr)}}
+@media(max-width:650px){.topbar{grid-template-columns:1fr auto;grid-template-rows:48px 46px;height:100px;padding:4px 12px}.topbar-actions{grid-column:2;grid-row:1}.searchbar{grid-column:1/-1;grid-row:2}.app-layout{display:block}.sidebar{top:100px;height:auto;padding:5px 8px}.side-nav{display:flex;gap:5px}.side-subnav{display:none}.side-item{flex:0 0 auto;min-height:38px;gap:7px;padding:0 10px;font-size:12px}.side-icon{font-size:15px}.side-chevron{display:none}.main-content{padding:0 12px 30px}.chips{top:100px;padding:10px 2px}.grid{grid-template-columns:1fr;gap:24px}.app-layout.search-mode .main-content{padding-top:10px}.app-layout.search-mode .video-card{grid-template-columns:1fr;gap:8px}.app-layout.search-mode .video-card .video-title{font-size:15px}.app-layout.search-mode .video-card>.video-info{padding:0 2px}.app-layout.search-mode .video-card .video-avatar{display:grid}}
 </style>
 </head>
 <body>
@@ -163,21 +217,19 @@ footer{background:#fff;border-color:#eee;color:#777}
     <aside class="sidebar" id="sidebar" aria-label="Menu principal">
       <nav class="side-nav">
         <button class="side-item active" type="button" id="side-home"><span class="side-icon">⌂</span><span>Início</span></button>
+        <button class="side-item" type="button" data-query="shorts populares"><span class="side-icon">▣</span><span>Shorts</span></button>
+        <button class="side-item" type="button" data-query="vídeos populares"><span class="side-icon">◉</span><span>Eu</span><span class="side-chevron">⌄</span></button>
+      </nav>
+      <div class="side-subnav">
         <button class="side-item" type="button" id="side-history"><span class="side-icon">◷</span><span>Histórico</span></button>
-        <button class="side-item" type="button" data-query="vídeos populares"><span class="side-icon">▤</span><span>Explorar</span></button>
-        <button class="side-item" type="button" data-query="música nova"><span class="side-icon">♫</span><span>Música</span></button>
-        <button class="side-item" type="button" data-query="jogos gaming"><span class="side-icon">🎮</span><span>Jogos</span></button>
-      </nav>
+        <button class="side-item" type="button" data-query="playlists"><span class="side-icon">☷</span><span>Playlists</span></button>
+        <button class="side-item" type="button" data-query="ver mais tarde"><span class="side-icon">◷</span><span>Ver mais tarde</span></button>
+      </div>
       <div class="side-divider"></div>
-      <p class="side-heading">Explorar</p>
       <nav class="side-nav">
-        <button class="side-item" type="button" data-query="tendências vídeos"><span class="side-icon">♨</span><span>Tendências</span></button>
-        <button class="side-item" type="button" data-query="desporto"><span class="side-icon">⚽</span><span>Desporto</span></button>
-        <button class="side-item" type="button" data-query="podcasts"><span class="side-icon">🎧</span><span>Podcasts</span></button>
-        <button class="side-item" type="button" data-query="documentários"><span class="side-icon">▣</span><span>Documentários</span></button>
+        <button class="side-item" type="button" data-query="vídeos de canais populares"><span class="side-icon">▣</span><span>Subscrições</span><span class="side-chevron">⌃</span></button>
       </nav>
-      <div class="side-divider"></div>
-      <p class="side-note">PlayHub permite descobrir vídeos públicos sem criar conta. A reprodução depende das permissões de cada vídeo.</p>
+      <p class="side-note">Explora vídeos e transmissões públicas sem criar conta.</p>
     </aside>
     <main class="main-content">
     <section class="hero">
@@ -676,6 +728,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       currentChannelType = type;
       currentPage = page;
       pageMode = 'channel';
+      appLayout.classList.remove('search-mode');
       historyPanel.classList.remove('visible');
       sideHistory.classList.remove('active');
       sideHome.classList.remove('active');
@@ -838,6 +891,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       activeController = new AbortController();
       const controller = activeController;
       currentQuery = cleanQuery;
+      appLayout.classList.add('search-mode');
       currentPage = page;
       lastSearchPage = page;
       input.value = cleanQuery;
@@ -996,6 +1050,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       input.value = '';
       pageMode = 'search';
       currentQuery = '';
+      appLayout.classList.remove('search-mode');
       currentFilter = 'all';
       updateSearchFilterButtons();
       lastSearchVideos = [];
