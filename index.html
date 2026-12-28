@@ -949,8 +949,11 @@ html{scroll-behavior:auto}
         videos: Array.isArray(data.videos) ? data.videos : [],
         hasNext: Boolean(data.hasNext)
       };
-      searchCache.set(cacheKey, { at: Date.now(), value });
-      if (searchCache.size > 70) searchCache.delete(searchCache.keys().next().value);
+      // Não guardar em cache estados vazios/intermediários: a próxima tentativa deve consultar o servidor.
+      if (value.videos.length || value.hasNext) {
+        searchCache.set(cacheKey, { at: Date.now(), value });
+        if (searchCache.size > 70) searchCache.delete(searchCache.keys().next().value);
+      }
       return value;
     }
 
@@ -982,10 +985,11 @@ html{scroll-behavior:auto}
         seen.add(channelId);
         channels.push({ name, channelId });
       }
-      const matching = channels.filter(channel =>
-        channel.name.toLocaleLowerCase('pt-PT').includes(normalizedQuery) ||
-        normalizedQuery.split(/\s+/).some(term => term.length > 2 && channel.name.toLocaleLowerCase('pt-PT').includes(term))
-      );
+      const terms = normalizedQuery.split(/\s+/).filter(term => term.length > 2);
+      const matching = channels.filter(channel => {
+        const channelLabel = channel.name.toLocaleLowerCase('pt-PT');
+        return channelLabel.includes(normalizedQuery) || terms.some(term => channelLabel.includes(term));
+      });
       const suggestions = matching;
       channelSuggestions.replaceChildren();
       if (!suggestions.length) {

@@ -20,6 +20,10 @@ function send(res, status, body, contentType = 'application/json; charset=utf-8'
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.end(body);
 }
+function safeErrorMessage(error) {
+  const message = String(error && error.message ? error.message : error || '').slice(0, 400);
+  return message.replace(/AIza[0-9A-Za-z_-]{20,}/g, '[chave ocultada]');
+}
 function sendJson(res, status, value, hasNext = false, cacheControl = 'no-store') {
   const body = Buffer.from(JSON.stringify(value));
   res.statusCode = status;
@@ -32,14 +36,26 @@ function sendJson(res, status, value, hasNext = false, cacheControl = 'no-store'
   res.setHeader('X-PlayHub-Has-Next', hasNext ? 'true' : 'false');
   const accept = String(res.req && res.req.headers['accept-encoding'] || '');
   if (body.length > 1400 && /\bgzip\b/i.test(accept)) {
-    zlib.gzip(body, (error, zipped) => {
-      if (error || !zipped) {
+    res.setHeader('Vary', 'Accept-Encoding');
+    zlib.gzip(body, { level: 6 }, (error, zipped) => {
+      if (error || !zipped || res.writableEnded) {
         res.end(body);
         return;
       }
       res.setHeader('Content-Encoding', 'gzip');
-      res.setHeader('Vary', 'Accept-Encoding');
       res.end(zipped);
+    });
+    return;
+  }
+  if (/\bbr\b/i.test(accept) && body.length > 1400) {
+    res.setHeader('Vary', 'Accept-Encoding');
+    zlib.brotliCompress(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }, (error, compressed) => {
+      if (error || !compressed || res.writableEnded) {
+        res.end(body);
+        return;
+      }
+      res.setHeader('Content-Encoding', 'br');
+      res.end(compressed);
     });
     return;
   }
@@ -121,13 +137,15 @@ function normalizeVideo(video, channelFallback = {}, channelType = 'videos') {
     (thumbnailView ? Array.from(thumbnailView) : []);
   const authorThumbnails = Array.isArray(author.thumbnails) ? author.thumbnails :
     (Array.isArray(channelFallback.authorThumbnails) ? channelFallback.authorThumbnails : []);
-  const durationValue = video.duration && Number(video.duration.seconds || 0);
+  const durationSeconds = Number(video.duration && video.duration.seconds);
+  const durationValue = Number.isFinite(durationSeconds) ? durationSeconds : 0;
   const title = firstText(video.title, metadata.title, video.headline, video.accessibility?.accessibilityData?.label);
   const authorName = firstText(author.name, video.author, video.author_name, channelFallback.name);
   const authorId = String(author.id || video.author_id || video.channel_id || channelFallback.id || '');
-  const rawDuration = firstText(video.duration?.text, video.length_text, video.duration,
+  const rawDuration = firstText(video.duration?.text, video.length_text,
+    typeof video.duration === 'string' ? video.duration : '',
     ...(Array.isArray(video.content_image?.overlays) ? video.content_image.overlays.flatMap(x => Array.from(x.badges || []).map(b => b.text)) : []));
-  const parsedDuration = rawDuration.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
+  const parsedDuration = String(rawDuration).match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/);
   const secondsFromText = parsedDuration ? (Number(parsedDuration[1] || 0) * 3600 + Number(parsedDuration[2]) * 60 + Number(parsedDuration[3])) : 0;
   // Use apenas os indicadores estruturados do YouTube.js.
   // Palavras soltas em metadados e o separador "Em direto" não provam que está ao vivo.
@@ -314,10 +332,12 @@ async function searchWithDataApi(query, page, filter = 'all') {
     });
     if (state.nextPageToken) params.set('pageToken', state.nextPageToken);
     if (filter === 'recent') {
+      // A Data API exige publishedAfter >= publishedBefore e no formato RFC 3339 com Z.
       params.set('order', 'date');
-      params.set('publishedAfter', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString());
+      params.set('publishedAfter', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z'));
     } else if (filter === 'live') {
       params.set('eventType', 'live');
+      params.delete('videoEmbeddable'); // eventType não pode ser combinado com outros filtros.
     }
 
     const response = await fetch('https://www.googleapis.com/youtube/v3/search?' + params.toString(), {
@@ -354,6 +374,9 @@ async function searchWithDataApi(query, page, filter = 'all') {
 }
 
 
+const PIPED_MAX_INSTANCES = 4;
+const INVIDIOUS_MAX_INSTANCES = 4;
+
 const PIPED_PUBLIC_INSTANCES = [
   'https://pipedapi.kavin.rocks',
   'https://pipedapi.leptons.xyz',
@@ -362,14 +385,14 @@ const PIPED_PUBLIC_INSTANCES = [
   'https://pipedapi.adminforge.de',
   'https://api.piped.yt',
   'https://pipedapi-libre.kavin.rocks'
-];
+].slice(0, PIPED_MAX_INSTANCES);
 
 const INVIDIOUS_PUBLIC_INSTANCES = [
   'https://inv.nadeko.net',
   'https://invidious.nerdvpn.de',
   'https://yt.chocolatemoo53.com',
   'https://invidious.tiekoetter.com'
-];
+].slice(0, INVIDIOUS_MAX_INSTANCES);
 
 async function fetchRemoteJson(url) {
   const response = await fetch(url, {
@@ -378,7 +401,7 @@ async function fetchRemoteJson(url) {
       Accept: 'application/json',
       'User-Agent': 'PlayHub/1.2 (+https://youtube-sem-conta.onrender.com)'
     },
-    signal: AbortSignal.timeout(3800)
+    signal: AbortSignal.timeout(6000)
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -396,7 +419,7 @@ async function firstWorkingInstance(instances, makeUrl, validate) {
         if (!validate(data)) throw new Error('Formato de resposta inesperado.');
         return { base, data };
       }));
-      promoteInstance(winner.base);
+      promoteInstance(instances, winner.base);
       return winner;
     } catch (error) {
       lastError = error;
@@ -408,13 +431,11 @@ async function firstWorkingInstance(instances, makeUrl, validate) {
   throw new Error('Nenhuma instância pública respondeu (' + reason + ').');
 }
 
-function promoteInstance(base) {
-  for (const list of [PIPED_PUBLIC_INSTANCES, INVIDIOUS_PUBLIC_INSTANCES]) {
-    const index = list.indexOf(base);
-    if (index > 0) {
-      list.splice(index, 1);
-      list.unshift(base);
-    }
+function promoteInstance(list, base) {
+  const index = list.indexOf(base);
+  if (index > 0) {
+    list.splice(index, 1);
+    list.unshift(base);
   }
 }
 
@@ -423,7 +444,9 @@ function normalizePipedVideo(item) {
   let videoId = String(item && item.videoId || '');
   if (!videoId && rawUrl) {
     try {
-      videoId = new URL(rawUrl, 'https://www.youtube.com').searchParams.get('v') || '';
+      const parsed = new URL(rawUrl, 'https://www.youtube.com');
+      videoId = parsed.searchParams.get('v') ||
+        (parsed.pathname.match(/\/(?:shorts|embed|live)\/([a-zA-Z0-9_-]{11})/) || [])[1] || '';
     } catch {}
   }
   if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
@@ -506,8 +529,11 @@ async function searchWithPiped(query, page, filter = 'all') {
   const sessionKey = 'piped:' + filter + ':' + query;
   let state = searchSessions.get(sessionKey);
   if (page === 1 || !state) {
-    state = await startPipedSearch(query);
-    searchSessions.set(sessionKey, state);
+    // Não reutilizar uma sessão cujas páginas já foram consumidas por outra pesquisa.
+    if (!state || state.pages.length >= page) {
+      state = await startPipedSearch(query);
+      searchSessions.set(sessionKey, state);
+    }
   }
 
   while (state.pages.length < page && state.nextPage) {
@@ -526,6 +552,7 @@ async function searchWithPiped(query, page, filter = 'all') {
       console.warn('[PlayHub] instância Piped indisponível (' + state.base + '):', error.message);
       state = await startPipedSearch(query, failedInstances);
       searchSessions.set(sessionKey, state);
+      break; // A nova sessão começa na página 1; o ciclo acima volta a avançar até à página pedida.
     }
   }
 
@@ -585,13 +612,15 @@ async function searchVideos(query, page, filter = 'all') {
 
   try {
     let result = null;
-    if (pinned === 'piped') result = await tryPiped();
-    else if (pinned === 'invidious' || filter !== 'all') result = await tryInvidious();
-    else {
-      result = await Promise.any([
-        tryPiped().then(value => (value.videos.length ? value : Promise.reject(new Error('Piped sem vídeos')))),
-        tryInvidious().then(value => (value.videos.length ? value : Promise.reject(new Error('Invidious sem vídeos'))))
-      ]);
+    const results = await Promise.allSettled([tryPiped(), tryInvidious()]);
+    const usable = results.filter(entry => entry.status === 'fulfilled' && entry.value.videos.length);
+    if (usable.length) {
+      result = usable[0].value;
+      // Se a fonte preferida falhou, limpar o pino para tentar a outra na próxima página.
+      if (pinned && result.source !== pinned) sourcePins.delete(pinKey(filter, query));
+    } else {
+      const firstError = results.find(entry => entry.status === 'rejected');
+      throw firstError ? firstError.reason : new Error('Fontes públicas sem resultados');
     }
     if (result && result.source) {
       sourcePins.set(pinKey(filter, query), result.source);
@@ -632,8 +661,13 @@ async function searchVideos(query, page, filter = 'all') {
       return { videos: [], hasNext: false };
     }
     while (state.pages.length < page && state.feed && state.feed.has_continuation) {
-      state.feed = await state.feed.getContinuation();
-      state.pages.push(normalizeVideos(state.feed.videos, {}, filter === 'live' ? 'live' : 'videos'));
+      try {
+        state.feed = await state.feed.getContinuation();
+        state.pages.push(normalizeVideos(state.feed.videos, {}, filter === 'live' ? 'live' : filter === 'shorts' ? 'shorts' : 'videos'));
+      } catch (error) {
+        console.warn('[PlayHub] continuação YouTube.js falhou na pesquisa:', error && error.message ? error.message : error);
+        break;
+      }
     }
     const videos = state.pages[page - 1] || [];
     const hasNext = page < state.pages.length ||
@@ -683,10 +717,22 @@ async function getChannel(channelId, page, type = 'videos', sort = 'newest') {
   };
   const selectedTab = tabs[type];
   if (!selectedTab) throw new Error('Separador de canal inválido.');
-  const client = await getYouTube();
   const sortBy = ['newest', 'popular', 'oldest'].includes(sort) ? sort : 'newest';
   const sessionKey = channelId + ':' + type + ':' + sortBy;
   let state = channelSessions.get(sessionKey);
+
+  // Caminho rápido: a página já está em cache — não é preciso iniciar o YouTube.js.
+  if (state && page <= state.pages.length) {
+    providerStatus = 'disponível';
+    const cachedVideos = state.pages[page - 1] || [];
+    const cachedHasNext = page < state.pages.length ||
+      (page === state.pages.length && (state.usePublicChannelPages
+        ? Boolean(state.publicContinuation) || cachedVideos.length >= 20
+        : Boolean(state.feed && state.feed.has_continuation)));
+    return { channel: state.channel, videos: cachedVideos, hasNext: cachedHasNext };
+  }
+
+  const client = await getYouTube();
   if (page === 1 || !state) {
     const baseChannel = await client.getChannel(channelId);
     const channelInfo = mapChannel(baseChannel);
@@ -739,15 +785,26 @@ async function getChannel(channelId, page, type = 'videos', sort = 'newest') {
   } else if (page > state.pages.length + 1) {
     return { channel: state.channel, videos: [], hasNext: false };
   }
-  while (state.pages.length < page && state.usePublicChannelPages && state.pages.length < page) {
-    const nextPage = await fetchNewestChannelPage(channelId, type, state.pages.length + 1, state.publicContinuation || '', sortBy);
-    state.pages.push(nextPage.videos);
-    state.publicContinuation = nextPage.continuation;
-    if (!nextPage.continuation && nextPage.videos.length < 20) break;
+  const maxPages = Math.min(page, 20); // Evita tentativas infinitas quando a fonte deixa de responder.
+  while (state.pages.length < maxPages && state.usePublicChannelPages) {
+    try {
+      const nextPage = await fetchNewestChannelPage(channelId, type, state.pages.length + 1, state.publicContinuation || '', sortBy);
+      state.pages.push(nextPage.videos);
+      state.publicContinuation = nextPage.continuation;
+      if (!nextPage.continuation && nextPage.videos.length < 20) break;
+    } catch (error) {
+      console.warn('[PlayHub] falha ao continuar o canal ' + channelId + ':', error.message);
+      break;
+    }
   }
   while (state.pages.length < page && !state.usePublicChannelPages && state.feed && state.feed.has_continuation) {
-    state.feed = await state.feed.getContinuation();
-    state.pages.push(normalizeVideos(state.feed.videos, state.channel, type));
+    try {
+      state.feed = await state.feed.getContinuation();
+      state.pages.push(normalizeVideos(state.feed.videos, state.channel, type));
+    } catch (error) {
+      console.warn('[PlayHub] continuação YouTube.js falhou para o canal ' + channelId + ':', error.message);
+      break;
+    }
   }
   const videos = state.pages[page - 1] || [];
   const hasNext = page < state.pages.length ||
@@ -766,11 +823,16 @@ function cachedResult(key, ttl, producer) {
   const job = Promise.resolve()
     .then(producer)
     .then(value => {
+      // Só guardar em cache no estado concluído para libertar o slot de voo.
+      responseInflight.delete(key);
       responseCache.set(key, { expires: Date.now() + ttl, value });
       if (responseCache.size > 180) responseCache.delete(responseCache.keys().next().value);
       return value;
     })
-    .finally(() => responseInflight.delete(key));
+    .catch(error => {
+      responseInflight.delete(key);
+      throw error;
+    });
   responseInflight.set(key, job);
   return job;
 }
@@ -779,7 +841,7 @@ async function proxyApi(req, res, requestUrl) {
   if (req.method !== 'GET') return sendJson(res, 405, { error: 'Método não permitido.' });
   if (requestUrl.pathname === '/api/v1/search') {
     const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 180);
-    const page = Math.max(1, Math.min(20, Number(requestUrl.searchParams.get('page') || 1)));
+    const page = Math.max(1, Math.min(20, Number(requestUrl.searchParams.get('page') || 1) || 1));
     const filter = String(requestUrl.searchParams.get('filter') || 'all').toLowerCase();
     if (!['all', 'recent', 'live', 'shorts'].includes(filter)) return sendJson(res, 400, { error: 'Filtro de pesquisa inválido.' });
     if (!query) return sendJson(res, 400, { error: 'Escreve o que queres pesquisar.' });
@@ -791,7 +853,7 @@ async function proxyApi(req, res, requestUrl) {
       return sendJson(res, 200, result, result.hasNext, cacheControl);
     } catch (error) {
       providerStatus = 'temporariamente indisponível';
-      const detail = error && error.message ? error.message : String(error);
+      const detail = safeErrorMessage(error);
       console.error('[PlayHub] erro na pesquisa:', detail);
       const blockedByYouTube = !process.env.YOUTUBE_API_KEY && /status code 403/i.test(detail);
       const message = blockedByYouTube
@@ -816,16 +878,22 @@ async function proxyApi(req, res, requestUrl) {
     } catch (error) {
       providerStatus = 'temporariamente indisponível';
       console.error('[YouTube.js] erro ao carregar canal:', error && error.message ? error.message : error);
+      // Nunca expor detalhes internos do erro ao cliente.
       return sendJson(res, 502, { error: 'Não foi possível carregar este canal. Tenta novamente.' });
     }
   }
   return sendJson(res, 404, { error: 'Endpoint não encontrado.' });
 }
 const server = http.createServer(async (req, res) => {
-  const requestUrl = new URL(req.url, 'http://localhost');
+  let requestUrl;
+  try {
+    requestUrl = new URL(req.url, 'http://localhost');
+  } catch {
+    return send(res, 400, 'Pedido inválido', 'text/plain; charset=utf-8');
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (requestUrl.pathname === '/healthz') {
-    return sendJson(res, 200, { ok: true, service: 'playhub-search', provider: 'YouTube.js', providerStatus });
+    return sendJson(res, 200, { ok: true, service: 'playhub-search', provider: activeSearchProvider, providerStatus });
   }
   if (requestUrl.pathname.startsWith('/api/')) {
     if (req.method === 'OPTIONS') {
@@ -833,6 +901,7 @@ const server = http.createServer(async (req, res) => {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Accept, Content-Type');
+      res.setHeader('Access-Control-Max-Age', '86400');
       return res.end();
     }
     return proxyApi(req, res, requestUrl);
@@ -848,6 +917,9 @@ const server = http.createServer(async (req, res) => {
   }
   return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
 });
+server.on('clientError', (error, socket) => {
+  if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+});
 server.listen(PORT, HOST, () => {
   console.log('PlayHub a correr na porta ' + PORT + ' com YouTube.js');
   searchVideos('música', 1, 'all').then(result => {
@@ -858,4 +930,13 @@ server.listen(PORT, HOST, () => {
   });
 
 });
-process.on('SIGTERM', () => server.close(() => process.exit(0)));
+function gracefulShutdown() {
+  server.close(() => process.exit(0));
+  // Se houver ligações pendentes, forçar saída para o orquestrador reiniciar.
+  setTimeout(() => process.exit(0), 8000).unref();
+}
+process.on('SIGTERM', gracefulShutdown);
+process.on('SIGINT', gracefulShutdown);
+process.on('unhandledRejection', reason => {
+  console.error('[PlayHub] rejeição não tratada:', reason instanceof Error ? reason.message : String(reason));
+});
