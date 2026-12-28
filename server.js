@@ -447,7 +447,9 @@ function parsePipedInstances(markdown) {
   for (const line of String(markdown || '').split(/\r?\n/)) {
     if (!line.includes('|')) continue;
     const columns = line.split('|');
-    const apiCell = String(columns[2] || '').trim();
+    // A tabela oficial não tem pipe inicial. Também aceitamos o formato com pipe inicial.
+    const apiColumn = line.trimStart().startsWith('|') ? 2 : 1;
+    const apiCell = String(columns[apiColumn] || '').trim();
     const match = apiCell.match(/https:\/\/[^\s|)]+/i);
     if (match) found.push(match[0].replace(/[.,]+$/, ''));
   }
