@@ -192,6 +192,10 @@ footer{background:#fff;border-color:#eee;color:#777}
 .app-layout.search-mode .status{margin:0 0 14px}
 @media(max-width:1100px){.topbar{grid-template-columns:190px minmax(220px,1fr) 130px;padding:0 14px}.app-layout{grid-template-columns:190px minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.app-layout.search-mode .video-card{grid-template-columns:minmax(260px,44%) minmax(0,1fr)}}
 @media(max-width:650px){.topbar{grid-template-columns:1fr auto;grid-template-rows:48px 46px;height:100px;padding:4px 12px}.topbar-actions{grid-column:2;grid-row:1}.searchbar{grid-column:1/-1;grid-row:2}.app-layout{display:block}.sidebar{top:100px;height:auto;padding:5px 8px}.side-nav{display:flex;gap:5px}.side-subnav{display:none}.side-item{flex:0 0 auto;min-height:38px;gap:7px;padding:0 10px;font-size:12px}.side-icon{font-size:15px}.side-chevron{display:none}.main-content{padding:0 12px 30px}.chips{top:100px;padding:10px 2px}.grid{grid-template-columns:1fr;gap:24px}.app-layout.search-mode .main-content{padding-top:10px}.app-layout.search-mode .video-card{grid-template-columns:1fr;gap:8px}.app-layout.search-mode .video-card .video-title{font-size:15px}.app-layout.search-mode .video-card>.video-info{padding:0 2px}.app-layout.search-mode .video-card .video-avatar{display:grid}}
+ 
+.search-result-title,.search-result-description{display:none}
+.app-layout.search-mode .search-result-title{display:-webkit-box}
+.app-layout.search-mode .search-result-description{display:block;margin-top:8px;color:#606060;line-height:1.5}
 </style>
 </head>
 <body>
@@ -683,6 +687,12 @@ footer{background:#fff;border-color:#eee;color:#777}
         avatar.addEventListener('click', () => channelId && openChannel(channelId));
         const copy = document.createElement('div');
         copy.className = 'video-copy';
+        const resultTitle = document.createElement('p');
+        resultTitle.className = 'video-title search-result-title';
+        resultTitle.textContent = video.title || 'Vídeo sem título';
+        const description = document.createElement('p');
+        description.className = 'video-meta search-result-description';
+        description.textContent = String(video.shortDescription || video.description || '').slice(0, 240);
         const channelButton = document.createElement('button');
         channelButton.type = 'button';
         channelButton.className = 'channel-link';
@@ -692,7 +702,8 @@ footer{background:#fff;border-color:#eee;color:#777}
         const meta = document.createElement('p');
         meta.className = 'video-meta';
         meta.textContent = views + (published ? ' · ' + video.publishedText : '');
-        copy.append(channelButton, meta);
+        copy.append(resultTitle, channelButton, meta);
+        if (description.textContent) copy.appendChild(description);
         info.append(avatar, copy);
         card.append(openButton, info);
         fragment.appendChild(card);
@@ -806,6 +817,7 @@ footer{background:#fff;border-color:#eee;color:#777}
     function returnToSearchResults() {
       if (activeController) activeController.abort();
       pageMode = 'search';
+      appLayout.classList.toggle('search-mode', Boolean(currentQuery));
       currentChannelId = '';
       currentChannelType = 'videos';
       currentPage = lastSearchPage;
