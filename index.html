@@ -1546,6 +1546,8 @@ html{scroll-behavior:auto}
         emptyState.className = 'empty';
         emptyState.textContent = message;
         results.replaceChildren(emptyState);
+        renderChannelSuggestions([], cleanQuery);
+        if (playerSection.classList.contains('visible')) results.scrollIntoView({ block:'start', behavior:'auto' });
         setStatus(message, 'error');
       } finally {
         if (activeController === controller) {
