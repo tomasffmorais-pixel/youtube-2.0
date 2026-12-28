@@ -391,21 +391,21 @@ html{scroll-behavior:auto}
 
 /* Página de reprodução em duas colunas, inspirada na disposição do YouTube. */
 .app-layout.watch-mode .main-content{display:grid;grid-template-columns:minmax(0, min(72%, 1fr)) minmax(270px, 1fr);column-gap:12px;align-content:start;padding-top:12px}
-.app-layout.watch-mode .chips,.app-layout.watch-mode .search-filters,.app-layout.watch-mode .channel-suggestions{grid-column:1/-1}
+.app-layout.watch-mode .chips,.app-layout.watch-mode .search-filters,.app-layout.watch-mode .channel-suggestions{display:none}
 .app-layout.watch-mode .status,.app-layout.watch-mode .section-heading{display:none}
-.app-layout.watch-mode .player-section{grid-column:1;grid-row:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;align-self:start}
+.app-layout.watch-mode .player-section{grid-column:1;grid-row:1;margin:0;padding:0;border:0;border-radius:0;background:transparent;align-self:start}
 .app-layout.watch-mode .player-frame{aspect-ratio:16/9;border-radius:10px;background:#111}
 .app-layout.watch-mode .now-playing{padding:10px 2px}
 .app-layout.watch-mode .now-playing h2{font-size:19px;color:#0f0f0f}
 .app-layout.watch-mode #player-state,.app-layout.watch-mode #now-stats:empty{display:none}
-.app-layout.watch-mode #results{grid-column:2;grid-row:4;display:grid;grid-template-columns:1fr;align-content:start;gap:10px}
+.app-layout.watch-mode #results{grid-column:2;grid-row:1;display:grid;grid-template-columns:1fr;align-content:start;gap:10px}
 .app-layout.watch-mode .video-card{display:grid;grid-template-columns:minmax(115px,44%) minmax(0,1fr);gap:9px;align-items:start}
 .app-layout.watch-mode .thumb-wrap{border-radius:8px}
 .app-layout.watch-mode .video-info{padding:0;gap:0}
 .app-layout.watch-mode .video-avatar{display:none}
 .app-layout.watch-mode .video-title{font-size:13px;line-height:1.35;margin-bottom:5px}
 .app-layout.watch-mode .video-meta,.app-layout.watch-mode .channel-link{font-size:11px;line-height:1.4}
-.app-layout.watch-mode #feed-end,.app-layout.watch-mode #pagination{grid-column:2}
+.app-layout.watch-mode #feed-end{grid-column:2;grid-row:2}.app-layout.watch-mode #pagination{grid-column:2;grid-row:3}
 @media(max-width:850px){
  .app-layout.watch-mode .main-content{display:block;padding:10px 12px 30px}
  .app-layout.watch-mode .player-section{margin-bottom:14px}
