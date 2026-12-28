@@ -354,22 +354,173 @@ async function searchWithDataApi(query, page, filter = 'all') {
 }
 
 
-const PIPED_PUBLIC_INSTANCES = [
+// Descoberta dinâmica através das listas oficiais do Piped e do Invidious.
+// As listas embutidas são apenas fallback quando os documentos oficiais não respondem.
+const PIPED_FALLBACK_INSTANCES = [
   'https://pipedapi.kavin.rocks',
   'https://pipedapi.leptons.xyz',
   'https://pipedapi.nosebs.ru',
+  'https://pipedapi-libre.kavin.rocks',
   'https://piped-api.privacy.com.de',
   'https://pipedapi.adminforge.de',
   'https://api.piped.yt',
-  'https://pipedapi-libre.kavin.rocks'
+  'https://pipedapi.drgns.space',
+  'https://pipedapi.owo.si',
+  'https://pipedapi.ducks.party',
+  'https://piped-api.codespace.cz',
+  'https://pipedapi.reallyaweso.me',
+  'https://api.piped.private.coffee',
+  'https://pipedapi.darkness.services',
+  'https://pipedapi.orangenet.cc'
 ];
-
-const INVIDIOUS_PUBLIC_INSTANCES = [
+const INVIDIOUS_FALLBACK_INSTANCES = [
   'https://inv.nadeko.net',
   'https://invidious.nerdvpn.de',
   'https://yt.chocolatemoo53.com',
   'https://invidious.tiekoetter.com'
 ];
+const PIPED_PUBLIC_INSTANCES = [...PIPED_FALLBACK_INSTANCES];
+const INVIDIOUS_PUBLIC_INSTANCES = [...INVIDIOUS_FALLBACK_INSTANCES];
+
+const PIPED_INSTANCES_SOURCE = 'https://raw.githubusercontent.com/TeamPiped/documentation/main/content/docs/public-instances/index.md';
+const INVIDIOUS_INSTANCES_SOURCE = 'https://raw.githubusercontent.com/iv-org/documentation/master/docs/instances.md';
+const INSTANCE_DISCOVERY_TTL_MS = 15 * 60 * 1000;
+let instanceDiscoveryAt = 0;
+let instanceDiscoveryPromise = null;
+let instanceDiscoveryStatus = {
+  piped: 'fallback',
+  invidious: 'fallback',
+  updatedAt: null
+};
+const instanceCooldowns = new Map();
+const instanceLatencies = new Map();
+
+function safePublicOrigin(value, kind) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (url.protocol !== 'https:' || url.username || url.password ||
+        (url.port && url.port !== '443') || (url.pathname !== '/' && url.pathname !== '') ||
+        url.search || url.hash) return '';
+    const host = url.hostname.toLowerCase();
+    if (!host.includes('.') || host === 'localhost' || /^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return '';
+    if (kind === 'piped') {
+      if (!/^(?:pipedapi(?:-libre)?|piped-api|api\.piped)\.[a-z0-9.-]+$/.test(host)) return '';
+    } else {
+      if (!/^[a-z0-9.-]+$/.test(host) || host.endsWith('.onion') || host.endsWith('.i2p') ||
+          host.endsWith('.ygg') || host.includes('localhost')) return '';
+    }
+    return 'https://' + host;
+  } catch {
+    return '';
+  }
+}
+
+function uniqueOrigins(values, kind, max = 40) {
+  const result = [];
+  const seen = new Set();
+  for (const value of values) {
+    const origin = safePublicOrigin(value, kind);
+    if (origin && !seen.has(origin)) {
+      seen.add(origin);
+      result.push(origin);
+      if (result.length >= max) break;
+    }
+  }
+  return result;
+}
+
+async function fetchDiscoveryText(url) {
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      Accept: 'text/plain, text/markdown;q=0.9, */*;q=0.5',
+      'User-Agent': 'PlayHub/1.2 (+https://youtube-sem-conta.onrender.com)'
+    },
+    signal: AbortSignal.timeout(7500)
+  });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.text();
+}
+
+function parsePipedInstances(markdown) {
+  const found = [];
+  for (const line of String(markdown || '').split(/\r?\n/)) {
+    if (!line.includes('|')) continue;
+    const columns = line.split('|');
+    const apiCell = String(columns[2] || '').trim();
+    const match = apiCell.match(/https:\/\/[^\s|)]+/i);
+    if (match) found.push(match[0].replace(/[.,]+$/, ''));
+  }
+  return uniqueOrigins(found, 'piped');
+}
+
+function parseInvidiousInstances(markdown) {
+  const text = String(markdown || '');
+  const start = text.indexOf('## List of public Invidious Instances');
+  if (start < 0) return [];
+  const torStart = text.indexOf('### Tor Onion Services', start);
+  const end = torStart >= 0 ? torStart : text.length;
+  const section = text.slice(start, end);
+  const found = [];
+  for (const line of section.split(/\r?\n/)) {
+    const match = line.match(/^\s*\*\s*\[[^\]]+\]\((https:\/\/[^)]+)\)/i);
+    if (match) found.push(match[1]);
+  }
+  return uniqueOrigins(found, 'invidious');
+}
+
+function replaceList(target, values) {
+  target.splice(0, target.length, ...values);
+}
+
+async function refreshPublicInstances(force = false) {
+  if (!force && Date.now() - instanceDiscoveryAt < INSTANCE_DISCOVERY_TTL_MS) return;
+  if (instanceDiscoveryPromise) return instanceDiscoveryPromise;
+
+  instanceDiscoveryPromise = (async () => {
+    const [pipedResult, invidiousResult] = await Promise.allSettled([
+      fetchDiscoveryText(PIPED_INSTANCES_SOURCE),
+      fetchDiscoveryText(INVIDIOUS_INSTANCES_SOURCE)
+    ]);
+
+    let piped = pipedResult.status === 'fulfilled' ? parsePipedInstances(pipedResult.value) : [];
+    let invidious = invidiousResult.status === 'fulfilled' ? parseInvidiousInstances(invidiousResult.value) : [];
+    const pipedDiscovered = piped.length > 0;
+    const invidiousDiscovered = invidious.length > 0;
+
+    piped = pipedDiscovered
+      ? uniqueOrigins([...piped, ...PIPED_FALLBACK_INSTANCES], 'piped')
+      : [...PIPED_FALLBACK_INSTANCES];
+    invidious = invidiousDiscovered
+      ? uniqueOrigins([...invidious, ...INVIDIOUS_FALLBACK_INSTANCES], 'invidious')
+      : [...INVIDIOUS_FALLBACK_INSTANCES];
+
+    replaceList(PIPED_PUBLIC_INSTANCES, piped);
+    replaceList(INVIDIOUS_PUBLIC_INSTANCES, invidious);
+    instanceDiscoveryAt = Date.now();
+    instanceDiscoveryStatus = {
+      piped: pipedDiscovered ? 'official list refreshed' : 'using built-in fallback list',
+      invidious: invidiousDiscovered ? 'official list refreshed' : 'using built-in fallback list',
+      updatedAt: new Date(instanceDiscoveryAt).toISOString()
+    };
+    console.log('[PlayHub] descoberta de instâncias: Piped=' + PIPED_PUBLIC_INSTANCES.length +
+      ', Invidious=' + INVIDIOUS_PUBLIC_INSTANCES.length + '.');
+  })().catch(error => {
+    console.warn('[PlayHub] descoberta de instâncias falhou; serão usadas as listas de reserva:', error.message);
+    replaceList(PIPED_PUBLIC_INSTANCES, [...PIPED_FALLBACK_INSTANCES]);
+    replaceList(INVIDIOUS_PUBLIC_INSTANCES, [...INVIDIOUS_FALLBACK_INSTANCES]);
+    instanceDiscoveryAt = Date.now();
+    instanceDiscoveryStatus = {
+      piped: 'using built-in fallback list',
+      invidious: 'using built-in fallback list',
+      updatedAt: new Date(instanceDiscoveryAt).toISOString()
+    };
+  }).finally(() => {
+    instanceDiscoveryPromise = null;
+  });
+
+  return instanceDiscoveryPromise;
+}
 
 async function fetchRemoteJson(url) {
   const response = await fetch(url, {
@@ -378,7 +529,7 @@ async function fetchRemoteJson(url) {
       Accept: 'application/json',
       'User-Agent': 'PlayHub/1.2 (+https://youtube-sem-conta.onrender.com)'
     },
-    signal: AbortSignal.timeout(3800)
+    signal: AbortSignal.timeout(6500)
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -386,26 +537,54 @@ async function fetchRemoteJson(url) {
   return data;
 }
 
+function recordInstanceFailure(base, error) {
+  const message = error && error.message ? error.message : String(error || '');
+  const status = Number((message.match(/HTTP (\d{3})/) || [])[1] || 0);
+  const cooldown = status === 403 ? 12 * 60 * 1000 :
+    status === 429 ? 20 * 60 * 1000 :
+    status === 404 ? 60 * 60 * 1000 :
+    status >= 500 ? 2 * 60 * 1000 : 3 * 60 * 1000;
+  instanceCooldowns.set(base, Date.now() + cooldown);
+}
+
+function recordInstanceSuccess(base, elapsedMs) {
+  instanceCooldowns.delete(base);
+  instanceLatencies.set(base, Math.max(1, elapsedMs));
+}
+
 async function firstWorkingInstance(instances, makeUrl, validate) {
-  let lastError = null;
-  for (let offset = 0; offset < instances.length; offset += 2) {
-    const group = instances.slice(offset, offset + 2);
+  const now = Date.now();
+  let candidates = instances.filter(base => (instanceCooldowns.get(base) || 0) <= now);
+  if (!candidates.length) candidates = [...instances];
+  candidates.sort((a, b) =>
+    (instanceLatencies.get(a) || 9000) - (instanceLatencies.get(b) || 9000)
+  );
+
+  const errors = [];
+  const batchSize = 6;
+  for (let offset = 0; offset < candidates.length; offset += batchSize) {
+    const batch = candidates.slice(offset, offset + batchSize);
     try {
-      const winner = await Promise.any(group.map(async base => {
-        const data = await fetchRemoteJson(makeUrl(base));
-        if (!validate(data)) throw new Error('Formato de resposta inesperado.');
-        return { base, data };
+      return await Promise.any(batch.map(async base => {
+        const startedAt = Date.now();
+        try {
+          const data = await fetchRemoteJson(makeUrl(base));
+          if (!validate(data)) throw new Error('Formato de resposta inesperado.');
+          recordInstanceSuccess(base, Date.now() - startedAt);
+          promoteInstance(base);
+          return { base, data };
+        } catch (error) {
+          recordInstanceFailure(base, error);
+          errors.push(base + ': ' + (error && error.message ? error.message : String(error)));
+          throw error;
+        }
       }));
-      promoteInstance(winner.base);
-      return winner;
-    } catch (error) {
-      lastError = error;
+    } catch {
+      // Continua para o próximo lote de servidores públicos.
     }
   }
-  const reason = lastError && lastError.errors && lastError.errors[0]
-    ? lastError.errors[0].message
-    : lastError && lastError.message ? lastError.message : 'sem resposta';
-  throw new Error('Nenhuma instância pública respondeu (' + reason + ').');
+
+  throw new Error('Nenhuma instância pública respondeu. ' + (errors.slice(0, 6).join('; ') || 'Sem resposta.'));
 }
 
 function promoteInstance(base) {
@@ -573,6 +752,7 @@ function pinKey(filter, query) {
 }
 
 async function searchVideos(query, page, filter = 'all') {
+  await refreshPublicInstances();
   if (String(process.env.YOUTUBE_API_KEY || '').trim()) {
     activeSearchProvider = 'YouTube Data API';
     return searchWithDataApi(query, page, filter);
@@ -676,6 +856,7 @@ async function fetchNewestChannelPage(channelId, type, page, continuation = '', 
 }
 
 async function getChannel(channelId, page, type = 'videos', sort = 'newest') {
+  await refreshPublicInstances();
   const tabs = {
     videos: { method: 'getVideos', key: 'videos' },
     shorts: { method: 'getShorts', key: 'shorts' },
@@ -825,7 +1006,7 @@ const server = http.createServer(async (req, res) => {
   const requestUrl = new URL(req.url, 'http://localhost');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (requestUrl.pathname === '/healthz') {
-    return sendJson(res, 200, { ok: true, service: 'playhub-search', provider: 'YouTube.js', providerStatus });
+    return sendJson(res, 200, { ok: true, service: 'playhub-search', provider: activeSearchProvider, providerStatus, publicInstances: { piped: PIPED_PUBLIC_INSTANCES.length, invidious: INVIDIOUS_PUBLIC_INSTANCES.length }, instanceDiscovery: instanceDiscoveryStatus });
   }
   if (requestUrl.pathname.startsWith('/api/')) {
     if (req.method === 'OPTIONS') {
