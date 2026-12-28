@@ -388,6 +388,33 @@ html{scroll-behavior:auto}
 @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.app-layout.search-mode .grid{grid-template-columns:minmax(0,1fr)!important}}
 @media(max-width:650px){.grid{grid-template-columns:1fr!important}.app-layout.search-mode .grid{grid-template-columns:1fr!important}.app-layout.search-mode .video-card{grid-template-columns:1fr;gap:8px}.app-layout.search-mode .video-card>.video-info{padding:0 2px}}
 
+
+/* Página de reprodução em duas colunas, inspirada na disposição do YouTube. */
+.app-layout.watch-mode .main-content{display:grid;grid-template-columns:minmax(0, min(72%, 1fr)) minmax(270px, 1fr);column-gap:12px;align-content:start;padding-top:12px}
+.app-layout.watch-mode .chips,.app-layout.watch-mode .search-filters,.app-layout.watch-mode .channel-suggestions{grid-column:1/-1}
+.app-layout.watch-mode .status,.app-layout.watch-mode .section-heading{display:none}
+.app-layout.watch-mode .player-section{grid-column:1;grid-row:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;align-self:start}
+.app-layout.watch-mode .player-frame{aspect-ratio:16/9;border-radius:10px;background:#111}
+.app-layout.watch-mode .now-playing{padding:10px 2px}
+.app-layout.watch-mode .now-playing h2{font-size:19px;color:#0f0f0f}
+.app-layout.watch-mode #player-state,.app-layout.watch-mode #now-stats:empty{display:none}
+.app-layout.watch-mode #results{grid-column:2;grid-row:4;display:grid;grid-template-columns:1fr;align-content:start;gap:10px}
+.app-layout.watch-mode .video-card{display:grid;grid-template-columns:minmax(115px,44%) minmax(0,1fr);gap:9px;align-items:start}
+.app-layout.watch-mode .thumb-wrap{border-radius:8px}
+.app-layout.watch-mode .video-info{padding:0;gap:0}
+.app-layout.watch-mode .video-avatar{display:none}
+.app-layout.watch-mode .video-title{font-size:13px;line-height:1.35;margin-bottom:5px}
+.app-layout.watch-mode .video-meta,.app-layout.watch-mode .channel-link{font-size:11px;line-height:1.4}
+.app-layout.watch-mode #feed-end,.app-layout.watch-mode #pagination{grid-column:2}
+@media(max-width:850px){
+ .app-layout.watch-mode .main-content{display:block;padding:10px 12px 30px}
+ .app-layout.watch-mode .player-section{margin-bottom:14px}
+ .app-layout.watch-mode #results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ .app-layout.watch-mode .video-card{display:block}
+ .app-layout.watch-mode .video-info{padding-top:8px}
+}
+@media(max-width:560px){.app-layout.watch-mode #results{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -461,7 +488,6 @@ html{scroll-behavior:auto}
             <span id="player-state" class="player-state" hidden></span>
             <button type="button" class="channel-link player-channel-link" id="player-channel" hidden></button>
             <p id="now-stats"></p>
-            <p class="player-note">A reprodução dentro do site depende de a transmissão permitir vídeos incorporados.</p>
           </div>
         </div>
         <aside class="live-chat-panel" id="live-chat-panel" aria-label="Chat ao vivo" hidden>
@@ -699,6 +725,7 @@ html{scroll-behavior:auto}
       liveChatPanel.hidden = true;
       playerLayout.classList.remove('has-live-chat');
       playerSection.classList.remove('visible');
+      appLayout.classList.remove('watch-mode');
     }
 
     function setFeedEnd(message) {
@@ -1358,13 +1385,9 @@ html{scroll-behavior:auto}
       recordWatchedVideo(video);
       const isLive = Boolean(video.liveNow);
       const isUpcoming = Boolean(video.isUpcoming);
-      nowTitle.textContent = isLive
-        ? 'Em direto: ' + (video.title || 'Transmissão')
-        : isUpcoming
-          ? 'Transmissão agendada: ' + (video.title || 'Live')
-          : video.title || 'A reproduzir';
+      nowTitle.textContent = video.title || 'A reproduzir';
 
-      playerState.hidden = !(isLive || isUpcoming);
+      playerState.hidden = true;
       playerState.className = 'player-state' + (isUpcoming ? ' upcoming' : '');
       playerState.textContent = isLive
         ? '● AO VIVO'
@@ -1376,9 +1399,7 @@ html{scroll-behavior:auto}
       playerChannel.textContent = video.author || 'Abrir canal';
       playerChannel.hidden = !channelId;
       playerChannel.onclick = () => openChannel(channelId);
-      nowStats.textContent = isUpcoming
-        ? 'Esta transmissão ainda não começou.'
-        : (isLive ? 'A transmissão está marcada como em direto. ' : '') + formatCount(video.viewCount);
+      nowStats.textContent = Number(video.viewCount || 0) > 0 ? formatCount(video.viewCount) : '';
 
       const autoplay = isUpcoming ? '0' : '1';
       player.title = (isLive || isUpcoming ? 'Transmissão: ' : 'Vídeo: ') + (video.title || '');
@@ -1392,6 +1413,7 @@ html{scroll-behavior:auto}
       liveChatFrame.removeAttribute('src');
 
       playerSection.classList.add('visible');
+      appLayout.classList.add('watch-mode');
       playerSection.scrollIntoView({ behavior:'smooth', block:'start' });
       setStatus(isUpcoming
         ? 'A transmissão está agendada. O leitor incorporado mostra a página da live até começar.'
@@ -1908,6 +1930,7 @@ html{scroll-behavior:auto}
       liveChatPanel.hidden = true;
       playerLayout.classList.remove('has-live-chat');
       playerSection.classList.remove('visible');
+      appLayout.classList.remove('watch-mode');
       window.scrollTo({ top:0, behavior:'smooth' });
       loadHomeFeed();
     });
