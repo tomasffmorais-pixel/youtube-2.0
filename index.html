@@ -90,6 +90,54 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
 @media(max-width:1050px){:root{--sidebar:76px}.topbar{grid-template-columns:1fr minmax(240px,min(52vw,620px)) 1fr;gap:12px;padding:0 15px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){:root{--header:106px;--sidebar:0px}.topbar{height:var(--header)}.chips{top:var(--header)}.grid{grid-template-columns:1fr;gap:25px}.main-content{padding:15px 12px 35px}}
 
+
+/* Tema claro e composição inspirados na referência enviada. */
+:root{color-scheme:light;--bg:#fff;--line:#e5e5e5;--text:#0f0f0f;--muted:#606060;--accent:#e62117;--sidebar:224px;--header:56px}
+body{background:#fff;color:#0f0f0f;font-family:Roboto,Arial,sans-serif}
+.topbar{height:56px;grid-template-columns:224px minmax(280px,600px) minmax(130px,1fr);justify-content:stretch;gap:0;padding:0 22px;background:#fff;border-bottom:1px solid #eee}
+.topbar-left{gap:18px}
+.menu-toggle{color:#111;font-size:20px}
+.brand{gap:5px;color:#111;font-size:20px;letter-spacing:-1px}
+.brand-mark{width:30px;height:21px;border-radius:6px;background:#e62117;box-shadow:none;font-size:13px}
+.brand small{color:#555}
+.searchbar{height:40px}
+.searchbar input{height:40px;border:1px solid #c6c6c6;border-right:0;border-radius:22px 0 0 22px;background:#fff;color:#111;font-size:16px}
+.searchbar button{height:40px;width:64px;border:1px solid #c6c6c6;border-radius:0 22px 22px 0;background:#f8f8f8;color:#111}
+.voice-search{background:#f2f2f2;color:#111}
+.topbar-actions{gap:22px}
+.header-icon{position:relative;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:#111;font-size:23px}
+.header-icon:hover{background:#f2f2f2}
+.notification-count{position:absolute;top:1px;right:0;display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:12px;background:#c00;color:#fff;font-size:10px}
+.profile-button{width:32px;height:32px;border:0;border-radius:50%;background:#07599e;color:white;font-weight:600;font-size:15px}
+.app-layout{grid-template-columns:224px minmax(0,1fr);background:#fff}
+.sidebar{top:56px;height:calc(100vh - 56px);padding:12px 8px;background:#fff;border:0}
+.side-nav{gap:2px}
+.side-item{min-height:40px;gap:22px;padding:0 12px;border-radius:22px;color:#111;font-size:14px}
+.side-item.active{background:#f1f1f1;font-weight:600}
+.side-item:hover{background:#f2f2f2}
+.side-icon{font-size:20px}
+.side-divider{margin:10px 10px;background:#e5e5e5}
+.side-heading{color:#111}
+.side-note{display:none}
+.main-content{max-width:none;padding:0 24px 40px;background:#fff}
+.chips{position:sticky;top:56px;z-index:8;gap:12px;margin:0 -4px 22px;padding:15px 4px 14px;background:#fff;backdrop-filter:none}
+.chip{padding:7px 13px;border-radius:8px;background:#f2f2f2;color:#111;font-size:14px;font-weight:600}
+.chip:hover{background:#e5e5e5}
+.chip:first-child{background:#0f0f0f;color:#fff}
+.status{color:#606060}
+.section-heading{display:none}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 16px}
+.thumb-wrap{border-radius:10px;background:#eee}
+.video-info{gap:12px;padding:10px 2px 0}
+.video-avatar{width:36px;height:36px;flex-basis:36px;background:#e5e5e5;color:#333}
+.video-title{margin-bottom:4px;color:#0f0f0f;font-size:14px;font-weight:650;line-height:1.4}
+.video-meta,.channel-link{color:#606060;font-size:12px}
+.channel-link:hover{color:#111}
+.player-section,.channel-panel,.history-panel{background:#fff;border:1px solid #e5e5e5}
+.close-player,.channel-back,.pagination button{background:#f2f2f2;color:#111}
+footer{background:#fff;border-color:#eee;color:#777}
+@media(max-width:1100px){.topbar{grid-template-columns:190px minmax(220px,1fr) 130px;padding:0 14px}.app-layout{grid-template-columns:190px minmax(0,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.topbar{grid-template-columns:1fr auto;grid-template-rows:48px 46px;height:100px;padding:4px 12px}.topbar-actions{grid-column:2;grid-row:1}.searchbar{grid-column:1/-1;grid-row:2}.app-layout{display:block}.sidebar{top:100px;height:auto;padding:5px 8px}.main-content{padding:0 12px 30px}.chips{top:100px;padding:10px 2px}.grid{grid-template-columns:1fr;gap:24px}}
 </style>
 </head>
 <body>
@@ -105,7 +153,10 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       <button id="search-button" type="submit" aria-label="Pesquisar">⌕</button>
       <button class="voice-search" type="button" id="focus-search" aria-label="Focar pesquisa" title="Pesquisar">🎙</button>
     </form>
-    <div class="topbar-actions"><span class="account-note">Sem conta · Sem iniciar sessão</span></div>
+    <div class="topbar-actions">
+      <button class="header-icon" type="button" aria-label="Notificações" title="Notificações">♧<span class="notification-count">2</span></button>
+      <button class="profile-button" type="button" aria-label="Perfil PlayHub" title="Perfil PlayHub">P</button>
+    </div>
   </header>
 
   <div class="app-layout" id="app-layout">
