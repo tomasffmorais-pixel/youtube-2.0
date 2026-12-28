@@ -840,11 +840,12 @@ async function searchWithBingRss(query, page, filter = 'all') {
   if (filter === 'live') {
     throw new Error('A pesquisa alternativa não consegue confirmar transmissões ao vivo.');
   }
-  const siteFilter = filter === 'shorts' ? 'site:youtube.com/shorts' : 'site:youtube.com/watch';
+  const siteFilter = 'site:youtube.com';
+  const mediaFilter = filter === 'shorts' ? ' shorts' : '';
   const recentFilter = filter === 'recent'
     ? ' after:' + new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     : '';
-  const searchQuery = siteFilter + ' ' + query + recentFilter;
+  const searchQuery = siteFilter + ' ' + query + mediaFilter + recentFilter;
   const params = new URLSearchParams({
     q: searchQuery,
     format: 'rss',
