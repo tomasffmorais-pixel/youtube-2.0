@@ -373,6 +373,21 @@ html{scroll-behavior:auto}
   .chips,.sidebar{top:108px!important}
 }
 
+
+/* Pesquisa por Enter e feeds contínuos, sem botões de paginação. */
+.searchbar{position:relative}
+.searchbar #search-button{display:none!important}
+.searchbar input{width:100%;border-right:1px solid #c6c6c6!important;border-radius:22px!important;padding-right:48px}
+.searchbar .search-clear{position:absolute;right:10px;top:0;width:34px;height:40px;border:0!important;background:transparent!important;color:#666;font-size:23px}
+#pagination,.pagination{display:none!important;visibility:hidden!important;height:0!important;margin:0!important;padding:0!important}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.app-layout.search-mode .grid{grid-template-columns:minmax(0,1fr)!important;max-width:1120px!important;width:100%}
+.app-layout.search-mode .video-card{display:grid;grid-template-columns:minmax(320px,500px) minmax(0,1fr);align-items:start;gap:16px}
+.channel-suggestions-channel-label{margin-left:8px}
+.feed-end{min-height:42px;padding:12px 0;color:#777;text-align:center;font-size:12px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.app-layout.search-mode .grid{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:650px){.grid{grid-template-columns:1fr!important}.app-layout.search-mode .grid{grid-template-columns:1fr!important}.app-layout.search-mode .video-card{grid-template-columns:1fr;gap:8px}.app-layout.search-mode .video-card>.video-info{padding:0 2px}}
+
 </style>
 </head>
 <body>
@@ -780,7 +795,8 @@ html{scroll-behavior:auto}
       const history = readLocalHistory(WATCH_HISTORY_KEY).filter(item => item && item.videoId !== videoId);
       history.unshift(entry);
       writeLocalHistory(WATCH_HISTORY_KEY, history.slice(0, MAX_WATCH_HISTORY));
-      if (currentQuery) bumpInterest(currentQuery, 2);
+      if (currentQuery) bumpInterest(currentQuery, 3);
+      if (video.title) bumpInterest(video.title, 1);
       if (video.author) bumpInterest(video.author, 1);
     }
 
@@ -972,7 +988,8 @@ html{scroll-behavior:auto}
     }
 
     function renderChannelSuggestions(videos, query) {
-      const normalizedQuery = String(query || '').trim().toLocaleLowerCase('pt-PT');
+      const cleanQuery = String(query || '').replace(/\s+/g, ' ').trim();
+      const normalizedQuery = cleanQuery.toLocaleLowerCase('pt-BR');
       const seen = new Set();
       const channels = [];
       for (const video of videos || []) {
@@ -983,28 +1000,50 @@ html{scroll-behavior:auto}
         channels.push({ name, channelId });
       }
       const matching = channels.filter(channel =>
-        channel.name.toLocaleLowerCase('pt-PT').includes(normalizedQuery) ||
-        normalizedQuery.split(/\s+/).some(term => term.length > 2 && channel.name.toLocaleLowerCase('pt-PT').includes(term))
+        channel.name.toLocaleLowerCase('pt-BR').includes(normalizedQuery) ||
+        normalizedQuery.split(/\s+/).some(term => term.length > 2 && channel.name.toLocaleLowerCase('pt-BR').includes(term))
       );
-      const suggestions = matching;
+      const remote = suggestCache.get(normalizedQuery) || [];
+      const suffixes = ['hack', 'clips', 'gameplay', 'dicas', 'melhores momentos', 'ao vivo'];
+      const related = [];
+      const addRelated = value => {
+        const item = String(value || '').replace(/\s+/g, ' ').trim();
+        const key = item.toLocaleLowerCase('pt-BR');
+        if (!item || key === normalizedQuery || !key.startsWith(normalizedQuery) || related.some(x => x.toLocaleLowerCase('pt-BR') === key)) return;
+        related.push(item);
+      };
+      remote.forEach(addRelated);
+      suffixes.forEach(suffix => addRelated(cleanQuery + ' ' + suffix));
       channelSuggestions.replaceChildren();
-      if (!suggestions.length) {
-        channelSuggestions.hidden = true;
-        return;
+      if (related.length) {
+        const label = document.createElement('span');
+        label.className = 'channel-suggestions-label';
+        label.textContent = 'Pesquisas relacionadas:';
+        channelSuggestions.appendChild(label);
+        related.slice(0, 6).forEach(term => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'channel-suggestion';
+          button.textContent = term;
+          button.addEventListener('click', () => search(term, 1, 'all'));
+          channelSuggestions.appendChild(button);
+        });
       }
-      const label = document.createElement('span');
-      label.className = 'channel-suggestions-label';
-      label.textContent = 'Canais relacionados:';
-      channelSuggestions.appendChild(label);
-      suggestions.slice(0, 6).forEach(channel => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'channel-suggestion';
-        button.textContent = channel.name;
-        button.addEventListener('click', () => openChannel(channel.channelId, 1, 'videos'));
-        channelSuggestions.appendChild(button);
-      });
-      channelSuggestions.hidden = false;
+      if (matching.length) {
+        const label = document.createElement('span');
+        label.className = 'channel-suggestions-label channel-suggestions-channel-label';
+        label.textContent = 'Canais relacionados:';
+        channelSuggestions.appendChild(label);
+        matching.slice(0, 5).forEach(channel => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'channel-suggestion';
+          button.textContent = channel.name;
+          button.addEventListener('click', () => openChannel(channel.channelId, 1, 'videos'));
+          channelSuggestions.appendChild(button);
+        });
+      }
+      channelSuggestions.hidden = channelSuggestions.childElementCount === 0;
     }
 
     function renderVideos(videos, append = false) {
@@ -1413,6 +1452,7 @@ html{scroll-behavior:auto}
         feedHasNext = lastSearchHasNext && Boolean(results.querySelector('.video-card'));
         setFeedEnd(feedHasNext ? '' : (results.querySelector('.video-card') ? 'Não há mais vídeos.' : ''));
         setStatus('');
+        scheduleFeedCheck();
       } catch (error) {
         if (error.name === 'AbortError') return;
         results.replaceChildren();
@@ -1429,7 +1469,7 @@ html{scroll-behavior:auto}
       if (!cleanQuery) return;
       currentFilter = ['all', 'recent', 'live', 'shorts'].includes(filter) ? filter : 'all';
       hideSuggest();
-      if (!autoRefresh) closePlayer();
+      // Preserve the currently open video/live while the new search loads.
       channelSuggestions.hidden = true;
       channelSuggestions.replaceChildren();
       updateSearchFilterButtons();
@@ -1480,8 +1520,13 @@ html{scroll-behavior:auto}
         const added = renderVideos(videos, page > 1);
         feedHasNext = Boolean(searchResult.hasNext) && (page > 1 ? added > 0 : videos.length > 0);
         setFeedEnd(!feedHasNext && results.querySelector('.video-card') ? 'Não há mais vídeos sobre esta pesquisa.' : '');
-        if (!autoRefresh) window.scrollTo({ top: 0, behavior: 'auto' });
+        if (!autoRefresh) {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+          scheduleFeedCheck();
+        }
         renderChannelSuggestions(videos, cleanQuery);
+        // Mantém a live aberta, mas posiciona a página nos novos resultados.
+        if (playerSection.classList.contains('visible')) results.scrollIntoView({ block:'start', behavior:'auto' });
         // A lista de resultados é autoexplicativa; não mostrar mensagens redundantes após a pesquisa.
         setStatus(videos.length ? '' : 'A pesquisa não encontrou resultados.', videos.length ? 'success' : '');
         pagination.hidden = false;
@@ -1562,6 +1607,13 @@ html{scroll-behavior:auto}
     });
 
     input.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        const typed = suggestIndex >= 0 && suggestItems[suggestIndex] ? suggestItems[suggestIndex] : input.value;
+        hideSuggest();
+        search(typed, 1, currentFilter);
+        return;
+      }
       if (suggestBox.hidden) return;
       if (event.key === 'ArrowDown') {
         event.preventDefault();
@@ -1570,9 +1622,6 @@ html{scroll-behavior:auto}
         event.preventDefault();
         moveSuggest(-1);
       } else if (event.key === 'Escape') {
-        hideSuggest();
-      } else if (event.key === 'Enter' && suggestIndex >= 0 && suggestItems[suggestIndex]) {
-        input.value = suggestItems[suggestIndex];
         hideSuggest();
       }
     });
@@ -1681,7 +1730,7 @@ html{scroll-behavior:auto}
           input.value = text;
           clearSearchButton.hidden = false;
           hideSuggest();
-          search(text, 1, currentFilter);
+          input.focus();
         });
         suggestBox.appendChild(button);
       });
@@ -1793,8 +1842,21 @@ html{scroll-behavior:auto}
           setFeedEnd(!feedHasNext && hasCards
             ? (pageMode === 'search' ? 'Não há mais vídeos sobre esta pesquisa.' : 'Não há mais vídeos.')
             : '');
+          scheduleFeedCheck();
         }
       }
+    }
+
+    let feedCheckQueued = false;
+    function scheduleFeedCheck() {
+      if (feedCheckQueued || !feedEnd || !feedHasNext || feedLoading) return;
+      feedCheckQueued = true;
+      requestAnimationFrame(() => {
+        feedCheckQueued = false;
+        if (!feedHasNext || feedLoading || !feedEnd) return;
+        const rect = feedEnd.getBoundingClientRect();
+        if (rect.top <= window.innerHeight + 1000) loadMore();
+      });
     }
 
     if (feedEnd && 'IntersectionObserver' in window) {
@@ -1803,6 +1865,8 @@ html{scroll-behavior:auto}
       }, { rootMargin: '900px 0px' });
       feedObserver.observe(feedEnd);
     }
+    window.addEventListener('scroll', scheduleFeedCheck, { passive:true });
+    window.addEventListener('resize', scheduleFeedCheck);
 
     document.getElementById('home-link').addEventListener('click', event => {
       event.preventDefault();
