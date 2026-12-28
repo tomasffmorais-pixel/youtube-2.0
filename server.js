@@ -652,10 +652,12 @@ async function getChannel(channelId, page, type = 'videos') {
     let feed = null;
     let videos = [];
     let usePublicChannelPages = false;
+    let publicContinuation = '';
     if (channelInfo.tabs[selectedTab.key] || type === 'live') {
       try {
         const newestPage = await fetchNewestChannelPage(channelId, type, 1);
         videos = newestPage.videos;
+        publicContinuation = newestPage.continuation;
         usePublicChannelPages = true;
         console.log('[PlayHub] canal ' + channelId + ': conteúdos mais recentes carregados via Invidious (' + videos.length + ').');
       } catch (error) {
@@ -678,7 +680,7 @@ async function getChannel(channelId, page, type = 'videos') {
       channel: channelInfo,
       feed,
       usePublicChannelPages,
-      publicContinuation: usePublicChannelPages ? (typeof newestPage !== 'undefined' ? newestPage.continuation : '') : '',
+      publicContinuation,
       pages: [videos]
     };
     channelSessions.set(sessionKey, state);
