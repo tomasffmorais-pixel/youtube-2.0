@@ -747,19 +747,11 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
       player.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) +
         '?autoplay=' + autoplay + '&controls=1&rel=0&playsinline=1';
 
-      // O chat é o chat oficial e público do YouTube, incorporado no PlayHub.
-      if (isLive) {
-        const chatUrl = 'https://www.youtube.com/live_chat?v=' + encodeURIComponent(id) +
-          '&embed_domain=' + encodeURIComponent(window.location.hostname);
-        playerLayout.classList.add('has-live-chat');
-        liveChatPanel.hidden = false;
-        liveChatFrame.src = chatUrl;
-        liveChatWatchLink.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id);
-      } else {
-        playerLayout.classList.remove('has-live-chat');
-        liveChatPanel.hidden = true;
-        liveChatFrame.removeAttribute('src');
-      }
+      // Não carregar o chat incorporado do YouTube: ele pode pedir login Google.
+      // A reprodução dos vídeos continua disponível sem autenticação do PlayHub.
+      playerLayout.classList.remove('has-live-chat');
+      liveChatPanel.hidden = true;
+      liveChatFrame.removeAttribute('src');
 
       playerSection.classList.add('visible');
       playerSection.scrollIntoView({ behavior:'smooth', block:'start' });
