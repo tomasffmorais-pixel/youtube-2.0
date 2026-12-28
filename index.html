@@ -789,7 +789,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       }
       const matching = channels.filter(channel =>
         channel.name.toLocaleLowerCase('pt-PT').includes(normalizedQuery) ||
-        normalizedQuery.split(/\\s+/).some(term => term.length > 2 && channel.name.toLocaleLowerCase('pt-PT').includes(term))
+        normalizedQuery.split(/\s+/).some(term => term.length > 2 && channel.name.toLocaleLowerCase('pt-PT').includes(term))
       );
       const suggestions = matching;
       channelSuggestions.replaceChildren();
@@ -1138,6 +1138,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       currentPage = page;
       lastSearchPage = page;
       input.value = cleanQuery;
+      clearSearchButton.hidden = false;
       searchButton.disabled = true;
       searchButton.textContent = autoRefresh ? 'A atualizar…' : 'A pesquisar…';
       pagination.hidden = true;
@@ -1322,6 +1323,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       event.preventDefault();
       if (activeController) activeController.abort();
       input.value = '';
+      clearSearchButton.hidden = true;
       pageMode = 'search';
       currentQuery = '';
       appLayout.classList.remove('search-mode');
