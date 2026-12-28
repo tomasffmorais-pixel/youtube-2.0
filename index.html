@@ -202,7 +202,121 @@ footer{background:#fff;border-color:#eee;color:#777}
 .app-layout.search-mode .video-card>.video-info .channel-link:disabled{opacity:1;cursor:default}
 .app-layout.search-mode .video-card>.video-info .video-avatar{display:grid}
   .channel-suggestions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:-7px 0 17px}.channel-suggestions[hidden]{display:none}.channel-suggestions-label{color:#606060;font-size:12px;font-weight:650;margin-right:2px}.channel-suggestion{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid #e5e5e5;border-radius:18px;background:#f7f7f7;color:#202020;font-size:13px;font-weight:600}.channel-suggestion:hover{background:#eee}.topbar{grid-template-columns:224px minmax(280px,600px) 1fr}@media(max-width:1100px){.topbar{grid-template-columns:190px minmax(220px,1fr) 1fr}}@media(max-width:650px){.topbar{grid-template-columns:1fr}.searchbar{grid-column:1/-1}}
-  </style>
+  
+/* Ajuste visual baseado nas duas referências do YouTube: início e resultados. */
+:root{--sidebar:224px;--header:56px}
+body{background:#fff;color:#0f0f0f;font-family:Roboto,Arial,sans-serif}
+.topbar{position:sticky;top:0;z-index:20;height:56px;display:grid;grid-template-columns:330px minmax(320px,600px) minmax(180px,1fr);align-items:center;gap:16px;padding:0 22px;background:#fff;border-bottom:1px solid #eee;backdrop-filter:none}
+.topbar-left{gap:16px}.menu-toggle{color:#111;width:32px;height:40px;font-size:21px}
+.brand{gap:5px;color:#111;font-size:20px;letter-spacing:-.8px}.brand-mark{width:30px;height:21px;border-radius:6px;background:#e62117;box-shadow:none;font-size:13px}.brand small{color:#555}
+.searchbar{height:40px;display:flex;align-items:center;gap:0;max-width:600px}
+.searchbar input{height:40px;min-width:0;border:1px solid #c6c6c6;border-right:0;border-radius:22px 0 0 22px;background:#fff;color:#111;font-size:16px;padding:0 18px}
+.searchbar input:focus{border-color:#9c9c9c}
+.searchbar .keyboard-search,.searchbar .search-clear{height:40px;width:34px;border:1px solid #c6c6c6;border-left:0;border-right:0;border-radius:0;background:#fff;color:#666;font-size:16px}
+.searchbar .search-clear{font-size:23px;font-weight:300;color:#555}
+.searchbar .search-clear[hidden]{display:none}
+.searchbar #search-button{height:40px;width:64px;flex:0 0 64px;border:1px solid #c6c6c6;border-radius:0 22px 22px 0;background:#f8f8f8;color:#111;font-size:22px}
+.searchbar #search-button:hover{background:#f0f0f0}
+.topbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:24px;min-width:0}
+.voice-search{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;margin:0;border:0;border-radius:50%;background:#f2f2f2;color:#111}
+.voice-search:hover{background:#e8e8e8}
+.voice-search svg,.notification-wrap svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.notification-wrap{position:relative;display:grid;place-items:center;width:34px;height:40px;color:#111}
+.notification-wrap svg{width:24px;height:24px}
+.notification-count{position:absolute;top:0;right:-5px;display:grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border:1px solid white;border-radius:12px;background:#c00;color:#fff;font-size:10px;line-height:1}
+.profile-button{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border:0;border-radius:50%;background:#07599e;color:#fff;font-size:15px;font-weight:600}
+.app-layout{grid-template-columns:224px minmax(0,1fr);min-height:calc(100vh - 56px);background:#fff}
+.sidebar{position:sticky;top:56px;width:224px;height:calc(100vh - 56px);padding:12px 8px 20px;background:#fff;border:0;overflow-y:auto}
+.side-nav{display:grid;gap:2px}.side-item{min-height:40px;display:flex;align-items:center;gap:22px;padding:0 12px;border:0;border-radius:22px;background:transparent;color:#111;font-size:14px;text-align:left;white-space:nowrap}
+.side-item.active{background:#f1f1f1;font-weight:600}.side-item:hover,.side-channel:hover{background:#f2f2f2}
+.side-icon{display:grid;place-items:center;width:22px;flex:0 0 22px;font-size:20px;color:#111}
+.side-chevron{margin-left:auto;font-size:17px;color:#111}
+.side-subnav{margin:4px 0 8px 10px;padding-left:8px;border-left:1px solid #ddd}
+.side-subnav.collapsed,.side-channel-list.collapsed{display:none}
+.side-divider{height:1px;margin:10px;background:#e5e5e5}
+.side-section-toggle{width:100%;margin-bottom:4px}
+.side-channel-list{display:grid;gap:2px;margin-top:3px}
+.side-channel{position:relative;display:flex;align-items:center;gap:22px;width:100%;height:40px;padding:0 12px;border:0;border-radius:22px;background:transparent;color:#111;text-align:left;font-size:14px;white-space:nowrap;overflow:hidden}
+.side-channel>span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
+.side-channel-avatar{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;color:#fff;font-size:11px;font-weight:800}
+.avatar-purple{background:#8060a5}.avatar-red{background:#d64d4d}.avatar-orange{background:#bb7b43}.avatar-green{background:#4f9c70}.avatar-blue{background:#5279a9}.avatar-cyan{background:#45a4b7}.avatar-pink{background:#bb6d9d}
+.side-channel i{width:5px;height:5px;flex:0 0 5px;margin-left:auto;border-radius:50%;background:#065fd4}
+.show-more-channels{margin-top:4px}
+.main-content{max-width:none;padding:0 24px 40px;background:#fff}
+.chips{position:sticky;top:56px;z-index:8;display:flex;align-items:center;gap:12px;margin:0 -4px 22px;padding:15px 4px 14px;background:#fff;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:7px 13px;border:0;border-radius:8px;background:#f2f2f2;color:#111;font-size:14px;font-weight:600;white-space:nowrap}
+.chip:hover{background:#e5e5e5}.chip.active,.chip:first-child{background:#0f0f0f;color:#fff}
+.chips-next{position:sticky;right:0;flex:0 0 28px;width:28px;height:30px;margin-left:auto;border:0;border-radius:50%;background:#fff;color:#111;font-size:25px;line-height:1}
+.chips-next:hover{background:#f2f2f2}
+.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 16px}
+.thumb-wrap{aspect-ratio:16/9;border-radius:10px;background:#eee}
+.video-info{gap:12px;padding:10px 2px 0}
+.video-avatar{width:36px;height:36px;flex-basis:36px;background:#eee;color:#333}
+.video-title{color:#0f0f0f;font-size:14px;font-weight:600;line-height:1.4}
+.video-meta,.channel-link{color:#606060;font-size:12px}
+.channel-link:hover{color:#111}
+.channel-suggestions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:-5px 0 16px}
+.channel-suggestions[hidden]{display:none}
+.channel-suggestions-label{color:#606060;font-size:12px;font-weight:650;margin-right:2px}
+.channel-suggestion{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid #e5e5e5;border-radius:18px;background:#f7f7f7;color:#202020;font-size:13px;font-weight:600}
+.channel-suggestion:hover{background:#eee}
+.app-layout.search-mode .chips{display:none}
+.app-layout.search-mode .search-filters{display:none}
+.app-layout.search-mode .main-content{padding-top:10px}
+.app-layout.search-mode .channel-suggestions{margin:0 0 12px}
+.app-layout.search-mode .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;width:100%;max-width:1120px}
+.app-layout.search-mode .video-card{display:grid;grid-template-columns:minmax(320px,500px) minmax(0,1fr);align-items:start;gap:16px}
+.app-layout.search-mode .video-open{min-width:0}
+.app-layout.search-mode .thumb-wrap{aspect-ratio:16/9;border-radius:9px}
+.app-layout.search-mode .video-open>.video-info{display:none}
+.app-layout.search-mode .video-card>.video-info{display:flex;align-items:flex-start;padding:0;gap:12px}
+.app-layout.search-mode .video-card .video-avatar{display:grid;flex:0 0 32px;width:32px;height:32px;margin-top:52px}
+.app-layout.search-mode .video-card .video-copy{padding-top:2px}
+.app-layout.search-mode .video-card .video-title{display:-webkit-box;-webkit-line-clamp:3;margin:0 0 7px;font-size:16px;line-height:1.4}
+.app-layout.search-mode .video-card .channel-link{display:block;visibility:visible;opacity:1;margin:7px 0 3px;color:#606060;font-size:12px}
+.app-layout.search-mode .video-card .channel-link:disabled{opacity:1;cursor:default}
+.app-layout.search-mode .video-card .video-meta{font-size:12px;line-height:1.6}
+.app-layout.search-mode .video-card .search-result-description{display:block;margin-top:8px;color:#606060;line-height:1.5}
+.app-layout.search-mode .video-card .video-avatar:disabled{opacity:1}
+.app-layout.search-mode .status{min-height:0;margin:0 0 8px}
+.section-heading{display:none}
+.player-section,.channel-panel,.history-panel{background:#fff;border:1px solid #e5e5e5}
+.close-player,.channel-back,.pagination button,.history-clear{background:#f2f2f2;color:#111;border-color:#e5e5e5}
+footer{background:#fff;border-color:#eee;color:#777}
+@media(max-width:1100px){
+  .topbar{grid-template-columns:230px minmax(220px,1fr) 150px;gap:10px;padding:0 14px}
+  .app-layout{grid-template-columns:190px minmax(0,1fr)}
+  .sidebar{width:190px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app-layout.search-mode .video-card{grid-template-columns:minmax(260px,44%) minmax(0,1fr)}
+  .side-channel{gap:12px}
+}
+@media(max-width:650px){
+  .topbar{height:100px;grid-template-columns:1fr auto;grid-template-rows:48px 46px;gap:3px 8px;padding:4px 12px 7px}
+  .topbar-left{grid-column:1;grid-row:1;gap:10px}
+  .topbar-actions{grid-column:2;grid-row:1;gap:12px}
+  .searchbar{grid-column:1/-1;grid-row:2;width:100%;max-width:none}
+  .voice-search{width:34px;height:34px;flex-basis:34px}
+  .notification-wrap{width:30px;height:34px}
+  .profile-button{width:30px;height:30px;flex-basis:30px}
+  .app-layout{display:block}
+  .sidebar{position:sticky;top:100px;width:100%;height:auto;padding:5px 8px;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid #eee}
+  .side-nav{display:flex;gap:5px}
+  .side-item{flex:0 0 auto;min-height:38px;gap:7px;padding:0 10px;font-size:12px}
+  .side-subnav,.side-divider,.side-section-toggle,.side-channel-list,.show-more-channels{display:none!important}
+  .main-content{padding:0 12px 30px}
+  .chips{top:100px;padding:10px 2px}
+  .grid{grid-template-columns:1fr;gap:24px}
+  .app-layout.search-mode .main-content{padding-top:10px}
+  .app-layout.search-mode .video-card{grid-template-columns:1fr;gap:8px}
+  .app-layout.search-mode .video-card .video-title{font-size:15px}
+  .app-layout.search-mode .video-card>.video-info{padding:0 2px}
+  .app-layout.search-mode .video-card .video-avatar{display:grid;margin-top:0}
+  .app-layout.search-mode .video-card .search-result-description{display:none}
+}
+
+</style>
 </head>
 <body>
   <header class="topbar">
@@ -214,10 +328,20 @@ footer{background:#fff;border-color:#eee;color:#777}
     </div>
     <form class="searchbar" id="search-form" role="search">
       <input id="search-input" type="search" placeholder="Pesquisar" autocomplete="off" aria-label="Pesquisar vídeos" required>
-      <button id="search-button" type="submit" aria-label="Pesquisar">⌕</button>
-      <button class="voice-search" type="button" id="focus-search" aria-label="Focar pesquisa" title="Pesquisar">🎙</button>
+      <button class="keyboard-search" type="button" aria-label="Teclado virtual" title="Teclado virtual">⌨</button>
+      <button class="search-clear" id="clear-search" type="button" aria-label="Limpar pesquisa" title="Limpar pesquisa" hidden>×</button>
+      <button id="search-button" type="submit" aria-label="Pesquisar" title="Pesquisar">⌕</button>
     </form>
-
+    <div class="topbar-actions">
+      <button class="voice-search" type="button" id="focus-search" aria-label="Pesquisa por voz" title="Pesquisa por voz">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg>
+      </button>
+      <span class="notification-wrap" aria-label="Notificações">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+        <span class="notification-count">2</span>
+      </span>
+      <span class="profile-button" aria-label="Perfil">T</span>
+    </div>
   </header>
 
   <div class="app-layout" id="app-layout">
@@ -225,18 +349,27 @@ footer{background:#fff;border-color:#eee;color:#777}
       <nav class="side-nav">
         <button class="side-item active" type="button" id="side-home"><span class="side-icon">⌂</span><span>Início</span></button>
         <button class="side-item" type="button" data-action="shorts"><span class="side-icon">▣</span><span>Shorts</span></button>
-        <button class="side-item" type="button" data-query="vídeos populares"><span class="side-icon">◉</span><span>Eu</span><span class="side-chevron">⌄</span></button>
+        <button class="side-item" type="button" id="side-you" aria-expanded="true"><span class="side-icon">◉</span><span>Eu</span><span class="side-chevron">⌃</span></button>
       </nav>
-      <div class="side-subnav">
+      <div class="side-subnav" id="side-personal-links">
         <button class="side-item" type="button" id="side-history"><span class="side-icon">◷</span><span>Histórico</span></button>
         <button class="side-item" type="button" data-query="playlists"><span class="side-icon">☷</span><span>Playlists</span></button>
         <button class="side-item" type="button" data-query="ver mais tarde"><span class="side-icon">◷</span><span>Ver mais tarde</span></button>
       </div>
       <div class="side-divider"></div>
-      <nav class="side-nav">
-        <button class="side-item" type="button" data-query="vídeos de canais populares"><span class="side-icon">▣</span><span>Subscrições</span><span class="side-chevron">⌃</span></button>
+      <button class="side-item side-section-toggle" type="button" id="side-subscriptions" aria-expanded="true">
+        <span class="side-icon">▣</span><span>Subscrições</span><span class="side-chevron">⌃</span>
+      </button>
+      <nav class="side-channel-list" id="side-channel-list" aria-label="Canais subscritos">
+        <button class="side-channel" type="button" data-channel-search="Apelapato999"><span class="side-channel-avatar avatar-purple">A</span><span>Apelapato999</span></button>
+        <button class="side-channel" type="button" data-channel-search="PHZIN7 LIVES"><span class="side-channel-avatar avatar-red">P</span><span>PHZIN7 LIVES</span><i></i></button>
+        <button class="side-channel" type="button" data-channel-search="SUB4RU"><span class="side-channel-avatar avatar-orange">S</span><span>SUB4RU</span><i></i></button>
+        <button class="side-channel" type="button" data-channel-search="LajotaBlox"><span class="side-channel-avatar avatar-green">L</span><span>LajotaBlox</span><i></i></button>
+        <button class="side-channel" type="button" data-channel-search="Canal Clash"><span class="side-channel-avatar avatar-blue">C</span><span>Canal Clash ...</span><i></i></button>
+        <button class="side-channel" type="button" data-channel-search="Lajota"><span class="side-channel-avatar avatar-cyan">L</span><span>Lajota</span><i></i></button>
+        <button class="side-channel" type="button" data-channel-search="Xou Blox"><span class="side-channel-avatar avatar-pink">X</span><span>Xou Blox</span><i></i></button>
       </nav>
-      <p class="side-note">Explora vídeos e transmissões públicas sem criar conta.</p>
+      <button class="side-item show-more-channels" type="button" id="show-more-channels"><span class="side-icon">⌄</span><span>Mostrar mais</span></button>
     </aside>
     <main class="main-content">
     <section class="hero">
@@ -246,14 +379,18 @@ footer{background:#fff;border-color:#eee;color:#777}
       </div>
     </section>
 
-    <div class="chips" aria-label="Pesquisas sugeridas">
-      <button class="chip" type="button" data-query="música">🎵 Música</button>
-      <button class="chip" type="button" data-query="jogos">🎮 Jogos</button>
-      <button class="chip" type="button" data-query="desporto">⚽ Desporto</button>
-      <button class="chip" type="button" data-query="curiosidades">✨ Curiosidades</button>
-      <button class="chip" type="button" data-query="tutoriais">📚 Tutoriais</button>
-      <button class="chip" type="button" data-channel-id="UCnYz3VOkNoZaAB1lgO_UApA">🎬 Cortes do Suetam</button>
+    <div class="chips" aria-label="Categorias">
+      <button class="chip active" type="button" id="chip-all">Todos</button>
+      <button class="chip" type="button" data-query="videojogos">Videojogos</button>
+      <button class="chip" type="button" data-query="música">Música</button>
+      <button class="chip" type="button" data-query="mixes">Mixes</button>
+      <button class="chip" type="button" data-query="novatos">Novatos</button>
+      <button class="chip" type="button" data-query="modificação de jogo de vídeo">Modificação de jogo de vídeo</button>
+      <button class="chip" type="button" data-query="jogos de simulação da vida real">Jogos de simulação da vida real</button>
+      <button class="chip" type="button" data-query="modificações de Minecraft">Modificações de Minecraft</button>
+      <button class="chips-next" type="button" id="chips-next" aria-label="Mais categorias">›</button>
     </div>
+    <div class="channel-suggestions" id="channel-suggestions" aria-live="polite" hidden></div>
     <div class="channel-suggestions" id="channel-suggestions" hidden aria-live="polite"></div>
     <div class="search-filters" id="search-filters" role="group" aria-label="Filtros de pesquisa">
       <button type="button" class="filter-chip active" data-search-filter="all" aria-pressed="true">Todos</button>
@@ -344,6 +481,12 @@ footer{background:#fff;border-color:#eee;color:#777}
     const form = document.getElementById('search-form');
     const input = document.getElementById('search-input');
     const searchButton = document.getElementById('search-button');
+    const clearSearchButton = document.getElementById('clear-search');
+    const sideYou = document.getElementById('side-you');
+    const sidePersonalLinks = document.getElementById('side-personal-links');
+    const sideSubscriptions = document.getElementById('side-subscriptions');
+    const sideChannelList = document.getElementById('side-channel-list');
+    const chipsNext = document.getElementById('chips-next');
     const channelSuggestions = document.getElementById('channel-suggestions');
     const statusBox = document.getElementById('status');
     const results = document.getElementById('results');
@@ -648,7 +791,7 @@ footer{background:#fff;border-color:#eee;color:#777}
         channel.name.toLocaleLowerCase('pt-PT').includes(normalizedQuery) ||
         normalizedQuery.split(/\\s+/).some(term => term.length > 2 && channel.name.toLocaleLowerCase('pt-PT').includes(term))
       );
-      const suggestions = matching.length ? matching : channels.slice(0, 5);
+      const suggestions = matching;
       channelSuggestions.replaceChildren();
       if (!suggestions.length) {
         channelSuggestions.hidden = true;
@@ -788,6 +931,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       sideHome.classList.remove('active');
       clearWatchHistoryButton.hidden = true;
       channelPanel.classList.add('visible');
+      channelSuggestions.hidden = true;
       hero.hidden = true;
       chips.hidden = true;
       searchFilters.hidden = true;
@@ -933,6 +1077,48 @@ footer{background:#fff;border-color:#eee;color:#777}
         'success');
     }
 
+
+    async function loadHomeFeed() {
+      if (activeController) activeController.abort();
+      activeController = new AbortController();
+      const controller = activeController;
+      pageMode = 'home';
+      currentQuery = '';
+      currentPage = 1;
+      lastSearchPage = 1;
+      lastSearchHasNext = false;
+      appLayout.classList.remove('search-mode');
+      historyPanel.classList.remove('visible');
+      channelPanel.classList.remove('visible');
+      sideHistory.classList.remove('active');
+      sideHome.classList.add('active');
+      hero.hidden = false;
+      chips.hidden = false;
+      searchFilters.hidden = false;
+      channelSuggestions.hidden = true;
+      channelSuggestions.replaceChildren();
+      pagination.hidden = true;
+      resultsTitle.textContent = 'Vídeos';
+      resultsCount.textContent = '';
+      setStatus('');
+      try {
+        const feed = await fetchFromInstances('vídeos populares', 1, controller, 'all');
+        if (controller.signal.aborted) return;
+        lastSearchVideos = feed.videos;
+        lastSearchHasNext = feed.hasNext;
+        renderVideos(feed.videos);
+        setStatus('');
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+        results.replaceChildren();
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = 'Não foi possível carregar as recomendações agora. Pesquisa um tema para começar.';
+        results.appendChild(empty);
+        setStatus('');
+      }
+    }
+
     async function search(query, page = 1, filter = currentFilter, autoRefresh = false) {
       const cleanQuery = String(query || '').trim();
       if (!cleanQuery) return;
@@ -981,6 +1167,7 @@ footer{background:#fff;border-color:#eee;color:#777}
         lastSearchVideos = videos;
         lastSearchHasNext = searchResult.hasNext;
         renderVideos(videos);
+        renderChannelSuggestions(videos, cleanQuery);
         // A lista de resultados é autoexplicativa; não mostrar mensagens redundantes após a pesquisa.
         setStatus(videos.length ? '' : 'A pesquisa não encontrou resultados.', videos.length ? 'success' : '');
         pagination.hidden = false;
@@ -1028,6 +1215,41 @@ footer{background:#fff;border-color:#eee;color:#777}
       setStatus('Histórico de vídeos limpo.');
     });
     focusSearch.addEventListener('click', () => input.focus());
+    input.addEventListener('input', () => {
+      clearSearchButton.hidden = !input.value.trim();
+    });
+    clearSearchButton.addEventListener('click', () => {
+      input.value = '';
+      clearSearchButton.hidden = true;
+      input.focus();
+    });
+    sideYou.addEventListener('click', () => {
+      const expanded = sideYou.getAttribute('aria-expanded') === 'true';
+      sideYou.setAttribute('aria-expanded', String(!expanded));
+      sidePersonalLinks.classList.toggle('collapsed', expanded);
+      sideYou.querySelector('.side-chevron').textContent = expanded ? '⌄' : '⌃';
+    });
+    sideSubscriptions.addEventListener('click', () => {
+      const expanded = sideSubscriptions.getAttribute('aria-expanded') === 'true';
+      sideSubscriptions.setAttribute('aria-expanded', String(!expanded));
+      sideChannelList.classList.toggle('collapsed', expanded);
+      sideSubscriptions.querySelector('.side-chevron').textContent = expanded ? '⌄' : '⌃';
+    });
+    document.querySelectorAll('[data-channel-search]').forEach(button => {
+      button.addEventListener('click', () => search(button.dataset.channelSearch, 1));
+    });
+    document.getElementById('show-more-channels').addEventListener('click', () => {
+      sideChannelList.classList.toggle('expanded');
+      sideChannelList.querySelectorAll('.side-channel').forEach((item, index) => {
+        if (index >= 7) item.hidden = !item.hidden;
+      });
+    });
+    chipsNext.addEventListener('click', () => {
+      document.querySelector('.chips').scrollBy({ left: 320, behavior: 'smooth' });
+    });
+    document.getElementById('chip-all').addEventListener('click', () => {
+      document.getElementById('home-link').click();
+    });
 
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -1119,17 +1341,20 @@ footer{background:#fff;border-color:#eee;color:#777}
       resultsTitle.textContent = 'Vídeos';
       resultsCount.textContent = '';
       pagination.hidden = true;
-      setStatus('Escreve o que procuras ou escolhe uma sugestão para começar.');
+      setStatus('');
       player.removeAttribute('src');
       liveChatFrame.removeAttribute('src');
       liveChatPanel.hidden = true;
       playerLayout.classList.remove('has-live-chat');
       playerSection.classList.remove('visible');
       window.scrollTo({ top:0, behavior:'smooth' });
+      loadHomeFeed();
     });
 
     // A pesquisa de transmissões em direto é renovada de minuto a minuto,
     // apenas enquanto a página está visível e o filtro "Em direto" está selecionado.
+    loadHomeFeed();
+
     window.setInterval(() => {
       if (document.visibilityState === 'visible' &&
           pageMode === 'search' &&
