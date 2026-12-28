@@ -601,22 +601,28 @@ async function searchVideos(query, page, filter = 'all') {
     publicErrors.join(' | ') +
     '. Experimenta novamente mais tarde.');
 }
-async function fetchNewestChannelPage(channelId, type, page) {
+async function fetchNewestChannelPage(channelId, type, page, continuation = '') {
   const endpointType = type === 'live' ? 'streams' : type === 'shorts' ? 'shorts' : 'videos';
   const params = new URLSearchParams({
     sort_by: 'newest',
+    page: String(page),
     region: 'PT',
     hl: 'pt-PT'
   });
+  if (continuation) params.set('continuation', continuation);
   const result = await firstWorkingInstance(
     INVIDIOUS_PUBLIC_INSTANCES,
-    base => base + '/api/v1/channels/' + encodeURIComponent(channelId) + '/' + endpointType + '/' + encodeURIComponent(String(page)) + '?' + params.toString(),
-    data => Array.isArray(data)
+    base => base + '/api/v1/channels/' + encodeURIComponent(channelId) + '/' + endpointType + '?' + params.toString(),
+    data => Array.isArray(data) || Boolean(data && Array.isArray(data.videos))
   );
-  return result.data
-    .filter(item => item && item.type === 'video')
-    .map(item => normalizeInvidiousVideo(item, type))
-    .filter(Boolean);
+  const items = Array.isArray(result.data) ? result.data : result.data.videos;
+  return {
+    videos: items
+      .filter(item => item && (!item.type || item.type === 'video'))
+      .map(item => normalizeInvidiousVideo(item, type))
+      .filter(Boolean),
+    continuation: String(result.data && !Array.isArray(result.data) ? result.data.continuation || '' : '')
+  };
 }
 
 async function getChannel(channelId, page, type = 'videos') {
@@ -648,7 +654,8 @@ async function getChannel(channelId, page, type = 'videos') {
     let usePublicChannelPages = false;
     if (channelInfo.tabs[selectedTab.key] || type === 'live') {
       try {
-        videos = await fetchNewestChannelPage(channelId, type, 1);
+        const newestPage = await fetchNewestChannelPage(channelId, type, 1);
+        videos = newestPage.videos;
         usePublicChannelPages = true;
         console.log('[PlayHub] canal ' + channelId + ': conteúdos mais recentes carregados via Invidious (' + videos.length + ').');
       } catch (error) {
@@ -671,6 +678,7 @@ async function getChannel(channelId, page, type = 'videos') {
       channel: channelInfo,
       feed,
       usePublicChannelPages,
+      publicContinuation: usePublicChannelPages ? (typeof newestPage !== 'undefined' ? newestPage.continuation : '') : '',
       pages: [videos]
     };
     channelSessions.set(sessionKey, state);
@@ -679,9 +687,10 @@ async function getChannel(channelId, page, type = 'videos') {
     return { channel: state.channel, videos: [], hasNext: false };
   }
   while (state.pages.length < page && state.usePublicChannelPages && state.pages.length < page) {
-    const nextVideos = await fetchNewestChannelPage(channelId, type, state.pages.length + 1);
-    state.pages.push(nextVideos);
-    if (nextVideos.length < 20) break;
+    const nextPage = await fetchNewestChannelPage(channelId, type, state.pages.length + 1, state.publicContinuation || '');
+    state.pages.push(nextPage.videos);
+    state.publicContinuation = nextPage.continuation;
+    if (!nextPage.continuation && nextPage.videos.length < 20) break;
   }
   while (state.pages.length < page && !state.usePublicChannelPages && state.feed && state.feed.has_continuation) {
     state.feed = await state.feed.getContinuation();
@@ -689,7 +698,7 @@ async function getChannel(channelId, page, type = 'videos') {
   }
   const videos = state.pages[page - 1] || [];
   const hasNext = page < state.pages.length ||
-    (page === state.pages.length && (state.usePublicChannelPages ? videos.length >= 20 : Boolean(state.feed && state.feed.has_continuation)));
+    (page === state.pages.length && (state.usePublicChannelPages ? Boolean(state.publicContinuation) || videos.length >= 20 : Boolean(state.feed && state.feed.has_continuation)));
   providerStatus = 'disponível';
   return { channel: state.channel, videos, hasNext };
 }
