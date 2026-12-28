@@ -1472,6 +1472,10 @@ html{scroll-behavior:auto}
       // Preserve the currently open video/live while the new search loads.
       channelSuggestions.hidden = true;
       channelSuggestions.replaceChildren();
+      shortsViewer.hidden = true;
+      shortsPlayer.removeAttribute('src');
+      results.hidden = false;
+      channelSort.hidden = true;
       updateSearchFilterButtons();
       historyPanel.classList.remove('visible');
       sideHistory?.classList.remove('active');
