@@ -201,7 +201,8 @@ footer{background:#fff;border-color:#eee;color:#777}
 .app-layout.search-mode .video-card>.video-info .channel-link{display:block;visibility:visible;opacity:1;margin:6px 0 3px;color:#606060;font-size:13px;font-weight:400}
 .app-layout.search-mode .video-card>.video-info .channel-link:disabled{opacity:1;cursor:default}
 .app-layout.search-mode .video-card>.video-info .video-avatar{display:grid}
-</style>
+  .channel-suggestions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:-7px 0 17px}.channel-suggestions[hidden]{display:none}.channel-suggestions-label{color:#606060;font-size:12px;font-weight:650;margin-right:2px}.channel-suggestion{display:inline-flex;align-items:center;padding:7px 12px;border:1px solid #e5e5e5;border-radius:18px;background:#f7f7f7;color:#202020;font-size:13px;font-weight:600}.channel-suggestion:hover{background:#eee}.topbar{grid-template-columns:224px minmax(280px,600px) 1fr}@media(max-width:1100px){.topbar{grid-template-columns:190px minmax(220px,1fr) 1fr}}@media(max-width:650px){.topbar{grid-template-columns:1fr}.searchbar{grid-column:1/-1}}
+  </style>
 </head>
 <body>
   <header class="topbar">
@@ -216,17 +217,14 @@ footer{background:#fff;border-color:#eee;color:#777}
       <button id="search-button" type="submit" aria-label="Pesquisar">⌕</button>
       <button class="voice-search" type="button" id="focus-search" aria-label="Focar pesquisa" title="Pesquisar">🎙</button>
     </form>
-    <div class="topbar-actions">
-      <button class="header-icon" type="button" aria-label="Notificações" title="Notificações">♧<span class="notification-count">2</span></button>
-      <button class="profile-button" type="button" aria-label="Perfil PlayHub" title="Perfil PlayHub">P</button>
-    </div>
+
   </header>
 
   <div class="app-layout" id="app-layout">
     <aside class="sidebar" id="sidebar" aria-label="Menu principal">
       <nav class="side-nav">
         <button class="side-item active" type="button" id="side-home"><span class="side-icon">⌂</span><span>Início</span></button>
-        <button class="side-item" type="button" data-query="shorts populares"><span class="side-icon">▣</span><span>Shorts</span></button>
+        <button class="side-item" type="button" data-action="shorts"><span class="side-icon">▣</span><span>Shorts</span></button>
         <button class="side-item" type="button" data-query="vídeos populares"><span class="side-icon">◉</span><span>Eu</span><span class="side-chevron">⌄</span></button>
       </nav>
       <div class="side-subnav">
@@ -256,6 +254,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       <button class="chip" type="button" data-query="tutoriais">📚 Tutoriais</button>
       <button class="chip" type="button" data-channel-id="UCnYz3VOkNoZaAB1lgO_UApA">🎬 Cortes do Suetam</button>
     </div>
+    <div class="channel-suggestions" id="channel-suggestions" hidden aria-live="polite"></div>
     <div class="search-filters" id="search-filters" role="group" aria-label="Filtros de pesquisa">
       <button type="button" class="filter-chip active" data-search-filter="all" aria-pressed="true">Todos</button>
       <button type="button" class="filter-chip" data-search-filter="recent" aria-pressed="false">Últimos 7 dias</button>
@@ -345,6 +344,7 @@ footer{background:#fff;border-color:#eee;color:#777}
     const form = document.getElementById('search-form');
     const input = document.getElementById('search-input');
     const searchButton = document.getElementById('search-button');
+    const channelSuggestions = document.getElementById('channel-suggestions');
     const statusBox = document.getElementById('status');
     const results = document.getElementById('results');
     const resultsTitle = document.getElementById('results-title');
@@ -633,6 +633,42 @@ footer{background:#fff;border-color:#eee;color:#777}
       return preferred ? preferred.url : '';
     }
 
+    function renderChannelSuggestions(videos, query) {
+      const normalizedQuery = String(query || '').trim().toLocaleLowerCase('pt-PT');
+      const seen = new Set();
+      const channels = [];
+      for (const video of videos || []) {
+        const name = String(video.author || video.channelTitle || video.uploaderName || '').trim();
+        const channelId = getChannelId(video);
+        if (!name || !channelId || seen.has(channelId)) continue;
+        seen.add(channelId);
+        channels.push({ name, channelId });
+      }
+      const matching = channels.filter(channel =>
+        channel.name.toLocaleLowerCase('pt-PT').includes(normalizedQuery) ||
+        normalizedQuery.split(/\\s+/).some(term => term.length > 2 && channel.name.toLocaleLowerCase('pt-PT').includes(term))
+      );
+      const suggestions = matching.length ? matching : channels.slice(0, 5);
+      channelSuggestions.replaceChildren();
+      if (!suggestions.length) {
+        channelSuggestions.hidden = true;
+        return;
+      }
+      const label = document.createElement('span');
+      label.className = 'channel-suggestions-label';
+      label.textContent = 'Canais relacionados:';
+      channelSuggestions.appendChild(label);
+      suggestions.slice(0, 6).forEach(channel => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'channel-suggestion';
+        button.textContent = channel.name;
+        button.addEventListener('click', () => openChannel(channel.channelId, 1, 'videos'));
+        channelSuggestions.appendChild(button);
+      });
+      channelSuggestions.hidden = false;
+    }
+
     function renderVideos(videos) {
       results.replaceChildren();
       resultsCount.textContent = videos.length ? videos.length + ' resultados nesta página' : '';
@@ -900,7 +936,9 @@ footer{background:#fff;border-color:#eee;color:#777}
     async function search(query, page = 1, filter = currentFilter, autoRefresh = false) {
       const cleanQuery = String(query || '').trim();
       if (!cleanQuery) return;
-      currentFilter = ['all', 'recent', 'live'].includes(filter) ? filter : 'all';
+      currentFilter = ['all', 'recent', 'live', 'shorts'].includes(filter) ? filter : 'all';
+      channelSuggestions.hidden = true;
+      channelSuggestions.replaceChildren();
       updateSearchFilterButtons();
       historyPanel.classList.remove('visible');
       sideHistory.classList.remove('active');
@@ -920,7 +958,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       results.replaceChildren();
       resultsCount.textContent = '';
       const filterLabel = currentFilter === 'recent' ? ' · Últimos 7 dias' :
-        currentFilter === 'live' ? ' · Em direto' : '';
+        currentFilter === 'live' ? ' · Em direto' : currentFilter === 'shorts' ? ' · Shorts' : '';
       resultsTitle.textContent = 'Resultados para “' + cleanQuery + '”' + filterLabel;
       setStatus(autoRefresh
         ? 'A atualizar as transmissões em direto…'
@@ -1021,6 +1059,13 @@ footer{background:#fff;border-color:#eee;color:#777}
 
     document.querySelectorAll('[data-query]').forEach(button => {
       button.addEventListener('click', () => search(button.dataset.query, 1));
+    });
+    document.querySelectorAll('[data-action="shorts"]').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.side-item').forEach(item => item.classList.remove('active'));
+        button.classList.add('active');
+        search('Shorts', 1, 'shorts');
+      });
     });
 
     document.querySelectorAll('[data-channel-id]').forEach(button => {
