@@ -604,14 +604,13 @@ async function searchVideos(query, page, filter = 'all') {
 async function fetchNewestChannelPage(channelId, type, page) {
   const endpointType = type === 'live' ? 'streams' : type === 'shorts' ? 'shorts' : 'videos';
   const params = new URLSearchParams({
-    page: String(page),
     sort_by: 'newest',
     region: 'PT',
     hl: 'pt-PT'
   });
   const result = await firstWorkingInstance(
     INVIDIOUS_PUBLIC_INSTANCES,
-    base => base + '/api/v1/channels/' + encodeURIComponent(channelId) + '/' + endpointType + '?' + params.toString(),
+    base => base + '/api/v1/channels/' + encodeURIComponent(channelId) + '/' + endpointType + '/' + encodeURIComponent(String(page)) + '?' + params.toString(),
     data => Array.isArray(data)
   );
   return result.data
