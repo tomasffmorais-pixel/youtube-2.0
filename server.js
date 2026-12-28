@@ -779,7 +779,7 @@ async function proxyApi(req, res, requestUrl) {
   if (req.method !== 'GET') return sendJson(res, 405, { error: 'Método não permitido.' });
   if (requestUrl.pathname === '/api/v1/search') {
     const query = String(requestUrl.searchParams.get('q') || '').trim().slice(0, 180);
-    const page = Math.max(1, Math.min(20, Number(requestUrl.searchParams.get('page') || 1)));
+    const page = Math.max(1, Math.min(100, Number(requestUrl.searchParams.get('page') || 1)));
     const filter = String(requestUrl.searchParams.get('filter') || 'all').toLowerCase();
     if (!['all', 'recent', 'live', 'shorts'].includes(filter)) return sendJson(res, 400, { error: 'Filtro de pesquisa inválido.' });
     if (!query) return sendJson(res, 400, { error: 'Escreve o que queres pesquisar.' });
