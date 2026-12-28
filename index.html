@@ -316,6 +316,28 @@ footer{background:#fff;border-color:#eee;color:#777}
   .app-layout.search-mode .video-card .search-result-description{display:none}
 }
 
+
+/* Abas de canal e feed de Shorts no estilo do YouTube. */
+.channel-tabs{display:flex;align-items:stretch;gap:0;flex-wrap:nowrap;margin:18px 0 0;border-bottom:1px solid #e5e5e5;overflow-x:auto;scrollbar-width:none}
+.channel-tabs::-webkit-scrollbar{display:none}
+.channel-tab{position:relative;flex:0 0 auto;min-height:44px;padding:0 16px;border:0;border-radius:0;background:transparent;color:#606060;font-size:14px;font-weight:600;white-space:nowrap}
+.channel-tab:hover{background:#f8f8f8;color:#0f0f0f}.channel-tab.active{background:transparent;color:#0f0f0f}
+.channel-tab.active:after{position:absolute;right:0;bottom:-1px;left:0;height:2px;background:#0f0f0f;content:""}
+.channel-tab[hidden]{display:none}.channel-search-tab{margin-left:auto;min-width:44px;padding:0 12px;font-size:23px;font-weight:400}.channel-search-tab:after{display:none}
+.channel-sort{display:flex;align-items:center;gap:8px;margin:12px 0 16px;flex-wrap:wrap}.channel-sort[hidden]{display:none}
+.channel-sort-chip{padding:6px 11px;border:0;border-radius:7px;background:#f2f2f2;color:#0f0f0f;font-size:12px;font-weight:650;white-space:nowrap}
+.channel-sort-chip:hover{background:#e5e5e5}.channel-sort-chip.active{background:#0f0f0f;color:#fff}
+.channel-actions{display:none}.channel-panel{padding-bottom:0}.channel-description{margin-bottom:4px}
+.shorts-viewer{display:flex;align-items:center;justify-content:center;gap:22px;margin:22px auto 30px;padding:0 12px}.shorts-viewer[hidden]{display:none}
+.shorts-stage{position:relative;flex:0 1 390px;width:min(390px,72vw);height:min(690px,76vh);min-height:420px;overflow:hidden;border-radius:16px;background:#000;box-shadow:0 2px 18px rgba(0,0,0,.12)}
+.shorts-stage iframe{display:block;width:100%;height:100%;border:0;background:#000}
+.shorts-controls{position:absolute;right:12px;bottom:16px;display:grid;gap:10px}
+.shorts-controls button{display:grid;place-items:center;width:42px;height:42px;border:0;border-radius:50%;background:rgba(15,15,15,.76);color:#fff;font-size:21px}
+.shorts-controls button:hover{background:rgba(15,15,15,.95)}.shorts-controls button:disabled{opacity:.35;cursor:not-allowed}
+.shorts-details{width:min(360px,35vw);align-self:flex-end;padding:0 0 22px}
+.shorts-details h3{margin:0 0 8px;color:#0f0f0f;font-size:17px;line-height:1.4}.shorts-details p{margin:0 0 8px;color:#606060;font-size:13px}.shorts-details span{color:#777;font-size:12px}
+@media(max-width:650px){.channel-tabs{margin-top:12px}.channel-tab{min-height:42px;padding:0 12px;font-size:13px}.channel-sort{margin:10px 0 14px}.shorts-viewer{display:block;margin:12px auto 24px;padding:0}.shorts-stage{width:min(100%,390px);height:min(76vh,690px);min-height:380px;margin:0 auto;border-radius:12px}.shorts-details{width:min(100%,390px);margin:10px auto 0;padding:0 4px}}
+
 </style>
 </head>
 <body>
@@ -361,15 +383,10 @@ footer{background:#fff;border-color:#eee;color:#777}
         <span class="side-icon">▣</span><span>Subscrições</span><span class="side-chevron">⌃</span>
       </button>
       <nav class="side-channel-list" id="side-channel-list" aria-label="Canais subscritos">
-        <button class="side-channel" type="button" data-channel-search="Apelapato999"><span class="side-channel-avatar avatar-purple">A</span><span>Apelapato999</span></button>
-        <button class="side-channel" type="button" data-channel-search="PHZIN7 LIVES"><span class="side-channel-avatar avatar-red">P</span><span>PHZIN7 LIVES</span><i></i></button>
-        <button class="side-channel" type="button" data-channel-search="SUB4RU"><span class="side-channel-avatar avatar-orange">S</span><span>SUB4RU</span><i></i></button>
-        <button class="side-channel" type="button" data-channel-search="LajotaBlox"><span class="side-channel-avatar avatar-green">L</span><span>LajotaBlox</span><i></i></button>
-        <button class="side-channel" type="button" data-channel-search="Canal Clash"><span class="side-channel-avatar avatar-blue">C</span><span>Canal Clash ...</span><i></i></button>
-        <button class="side-channel" type="button" data-channel-search="Lajota"><span class="side-channel-avatar avatar-cyan">L</span><span>Lajota</span><i></i></button>
-        <button class="side-channel" type="button" data-channel-search="Xou Blox"><span class="side-channel-avatar avatar-pink">X</span><span>Xou Blox</span><i></i></button>
+        <button class="side-channel" type="button" data-channel-search="Apelapato 999"><span class="side-channel-avatar avatar-purple">A</span><span>Apelapato 999</span></button>
+        <button class="side-channel" type="button" data-channel-search="Pegazin Live"><span class="side-channel-avatar avatar-red">P</span><span>Pegazin Live</span></button>
+        <button class="side-channel" type="button" data-channel-search="Showblocks"><span class="side-channel-avatar avatar-blue">S</span><span>Showblocks</span></button>
       </nav>
-      <button class="side-item show-more-channels" type="button" id="show-more-channels"><span class="side-icon">⌄</span><span>Mostrar mais</span></button>
     </aside>
     <main class="main-content">
     <section class="hero">
@@ -433,12 +450,34 @@ footer{background:#fff;border-color:#eee;color:#777}
       </div>
       <p class="channel-description" id="channel-description"></p>
       <nav class="channel-tabs" id="channel-tabs" aria-label="Conteúdos do canal" role="tablist">
+        <button type="button" class="channel-tab" data-channel-type="home" role="tab" aria-selected="false">Início</button>
         <button type="button" class="channel-tab active" data-channel-type="videos" role="tab" aria-selected="true">Vídeos</button>
-        <button type="button" class="channel-tab" data-channel-type="shorts" role="tab" aria-selected="false" hidden>Shorts</button>
+        <button type="button" class="channel-tab" data-channel-type="shorts" role="tab" aria-selected="false">Shorts</button>
         <button type="button" class="channel-tab" data-channel-type="live" role="tab" aria-selected="false" hidden>Em direto</button>
+        <button type="button" class="channel-tab channel-search-tab" id="channel-search-tab" aria-label="Pesquisar no canal" title="Pesquisar no canal">⌕</button>
       </nav>
+      <div class="channel-sort" id="channel-sort" role="group" aria-label="Ordenar vídeos do canal">
+        <button type="button" class="channel-sort-chip active" data-channel-sort="newest" aria-pressed="true">Mais recentes</button>
+        <button type="button" class="channel-sort-chip" data-channel-sort="popular" aria-pressed="false">Populares</button>
+        <button type="button" class="channel-sort-chip" data-channel-sort="oldest" aria-pressed="false">Mais antigos</button>
+      </div>
       <div class="channel-actions">
         <button type="button" class="channel-back" id="channel-back">← Voltar aos resultados</button>
+      </div>
+    </section>
+
+    <section class="shorts-viewer" id="shorts-viewer" aria-label="Reprodução de Shorts" hidden>
+      <div class="shorts-stage">
+        <iframe id="shorts-player" title="Short selecionado" allow="autoplay; encrypted-media; picture-in-picture; web-share" allowfullscreen playsinline></iframe>
+        <div class="shorts-controls">
+          <button type="button" id="shorts-prev" aria-label="Short anterior" title="Short anterior">↑</button>
+          <button type="button" id="shorts-next" aria-label="Próximo Short" title="Próximo Short">↓</button>
+        </div>
+      </div>
+      <div class="shorts-details">
+        <h3 id="shorts-title"></h3>
+        <p id="shorts-author"></p>
+        <span id="shorts-position"></span>
       </div>
     </section>
 
@@ -513,6 +552,16 @@ footer{background:#fff;border-color:#eee;color:#777}
     const channelDescription = document.getElementById('channel-description');
     const channelBack = document.getElementById('channel-back');
     const channelTabs = document.getElementById('channel-tabs');
+    const channelSort = document.getElementById('channel-sort');
+    const channelSortButtons = Array.from(channelSort.querySelectorAll('[data-channel-sort]'));
+    const shortsViewer = document.getElementById('shorts-viewer');
+    const shortsPlayer = document.getElementById('shorts-player');
+    const shortsTitle = document.getElementById('shorts-title');
+    const shortsAuthor = document.getElementById('shorts-author');
+    const shortsPosition = document.getElementById('shorts-position');
+    const shortsPrev = document.getElementById('shorts-prev');
+    const shortsNext = document.getElementById('shorts-next');
+    const channelSearchTab = document.getElementById('channel-search-tab');
     const appLayout = document.getElementById('app-layout');
     const menuToggle = document.getElementById('menu-toggle');
     const sideHome = document.getElementById('side-home');
@@ -538,6 +587,10 @@ footer{background:#fff;border-color:#eee;color:#777}
     let pageMode = 'search';
     let currentChannelId = '';
     let currentChannelType = 'videos';
+    let currentChannelSort = 'newest';
+    let currentChannelHasNext = false;
+    let currentShortsVideos = [];
+    let currentShortIndex = 0;
     let lastSearchVideos = [];
 
     function setStatus(message, kind = '') {
@@ -680,6 +733,10 @@ footer{background:#fff;border-color:#eee;color:#777}
       currentChannelId = '';
       currentChannelType = 'videos';
       channelPanel.classList.remove('visible');
+      shortsViewer.hidden = true;
+      shortsPlayer.removeAttribute('src');
+      results.hidden = false;
+      channelSort.hidden = true;
       hero.hidden = true;
       chips.hidden = true;
       searchFilters.hidden = true;
@@ -911,17 +968,19 @@ footer{background:#fff;border-color:#eee;color:#777}
       return data;
     }
 
-    async function openChannel(channelId, page = 1, type = 'videos') {
+    async function openChannel(channelId, page = 1, type = 'home', sort = currentChannelSort) {
       if (!channelId) {
         setStatus('Não foi possível identificar este canal.', 'error');
         return;
       }
-      if (!['videos', 'shorts', 'live'].includes(type)) type = 'videos';
+      if (!['home', 'videos', 'shorts', 'live'].includes(type)) type = 'home';
+      if (!['newest', 'popular', 'oldest'].includes(sort)) sort = 'newest';
       if (activeController) activeController.abort();
       activeController = new AbortController();
       const controller = activeController;
       currentChannelId = channelId;
       currentChannelType = type;
+      currentChannelSort = sort;
       currentPage = page;
       pageMode = 'channel';
       appLayout.classList.remove('search-mode');
@@ -930,6 +989,9 @@ footer{background:#fff;border-color:#eee;color:#777}
       sideHome.classList.remove('active');
       clearWatchHistoryButton.hidden = true;
       channelPanel.classList.add('visible');
+      shortsViewer.hidden = true;
+      shortsPlayer.removeAttribute('src');
+      results.hidden = false;
       channelSuggestions.hidden = true;
       hero.hidden = true;
       chips.hidden = true;
@@ -937,7 +999,8 @@ footer{background:#fff;border-color:#eee;color:#777}
       pagination.hidden = true;
       results.replaceChildren();
       resultsCount.textContent = '';
-      const tabLabels = { videos:'Vídeos', shorts:'Shorts', live:'Em direto' };
+      const tabLabels = { home:'Início', videos:'Vídeos', shorts:'Shorts', live:'Em direto' };
+      const apiType = type === 'home' ? 'videos' : type;
       resultsTitle.textContent = tabLabels[type] + ' do canal';
       channelName.textContent = 'A carregar canal…';
       channelStats.textContent = '';
@@ -945,11 +1008,11 @@ footer{background:#fff;border-color:#eee;color:#777}
       channelDescription.textContent = '';
       channelAvatar.textContent = '▶';
       channelAvatar.replaceChildren();
-      setStatus('A abrir ' + tabLabels[type].toLowerCase() + '…');
+      setStatus('');
 
       try {
         const data = await requestFromInstances(
-          '/api/v1/channels/' + encodeURIComponent(channelId) + '?page=' + page + '&type=' + encodeURIComponent(type),
+          '/api/v1/channels/' + encodeURIComponent(channelId) + '?page=' + page + '&type=' + encodeURIComponent(apiType) + '&sort=' + encodeURIComponent(sort),
           controller
         );
         if (controller.signal.aborted) return;
@@ -974,29 +1037,89 @@ footer{background:#fff;border-color:#eee;color:#777}
           channelAvatar.textContent = name.trim().charAt(0).toUpperCase() || '▶';
         }
 
-        const availableTabs = channel.tabs || { videos:true, shorts:false, live:false };
+        const availableTabs = channel.tabs || { videos:true, shorts:true, live:false };
         channelTabs.querySelectorAll('[data-channel-type]').forEach(button => {
           const selected = button.dataset.channelType === type;
-          button.hidden = !availableTabs[button.dataset.channelType];
+          const tabType = button.dataset.channelType;
+          button.hidden = tabType === 'live' ? !availableTabs.live : false;
           button.classList.toggle('active', selected);
           button.setAttribute('aria-selected', String(selected));
         });
-
-        renderVideos(videos);
-        setStatus(videos.length
-          ? 'Estás a ver ' + tabLabels[type].toLowerCase() + ' de ' + name + '.'
-          : 'Este canal não tem ' + tabLabels[type].toLowerCase() + ' disponíveis.',
-          videos.length ? 'success' : '');
-        pagination.hidden = false;
+        channelSort.hidden = !['videos', 'live'].includes(type);
+        channelSortButtons.forEach(button => {
+          const selected = button.dataset.channelSort === sort;
+          button.classList.toggle('active', selected);
+          button.setAttribute('aria-pressed', String(selected));
+        });
+        currentChannelHasNext = Boolean(data.hasNext);
+        if (type === 'shorts') {
+          results.hidden = true;
+          renderShortsViewer(videos, 0);
+        } else {
+          shortsViewer.hidden = true;
+          shortsPlayer.removeAttribute('src');
+          results.hidden = false;
+          renderVideos(videos);
+          setStatus('');
+        }
+        pagination.hidden = type === 'shorts';
         previousPage.disabled = page <= 1;
         nextPage.disabled = !data.hasNext;
         pageLabel.textContent = 'Página ' + page;
         channelPanel.scrollIntoView({ behavior:'smooth', block:'start' });
       } catch (error) {
         if (error.name === 'AbortError') return;
+        shortsViewer.hidden = true;
+        shortsPlayer.removeAttribute('src');
+        results.hidden = false;
         channelName.textContent = 'Canal indisponível';
         setStatus(error.message || 'Não foi possível carregar este canal.', 'error');
         results.innerHTML = '<div class="empty">Não foi possível carregar este conteúdo do canal. Experimenta novamente.</div>';
+      }
+    }
+
+    function renderShortsViewer(videos, index = 0) {
+      currentShortsVideos = Array.isArray(videos) ? videos : [];
+      currentShortIndex = Math.max(0, Math.min(index, Math.max(0, currentShortsVideos.length - 1)));
+      shortsViewer.hidden = false;
+      if (!currentShortsVideos.length) {
+        shortsPlayer.removeAttribute('src');
+        shortsTitle.textContent = 'Nenhum Short disponível neste canal.';
+        shortsAuthor.textContent = '';
+        shortsPosition.textContent = '';
+        shortsPrev.disabled = true;
+        shortsNext.disabled = true;
+        return;
+      }
+      const video = currentShortsVideos[currentShortIndex];
+      const id = String(video.videoId || '');
+      if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) {
+        shortsPlayer.removeAttribute('src');
+        shortsTitle.textContent = 'Este Short não tem um identificador válido.';
+        shortsAuthor.textContent = video.author || '';
+        shortsPosition.textContent = '';
+        shortsPrev.disabled = true;
+        shortsNext.disabled = true;
+        return;
+      }
+      shortsPlayer.title = video.title || 'Short do YouTube';
+      // Autoplay sem som tenta iniciar o primeiro Short sem exigir sessão Google.
+      shortsPlayer.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(id) +
+        '?autoplay=1&mute=1&controls=1&playsinline=1&rel=0';
+      shortsTitle.textContent = video.title || 'Short';
+      shortsAuthor.textContent = video.author || channelName.textContent || '';
+      shortsPosition.textContent = (currentShortIndex + 1) + ' de ' + currentShortsVideos.length;
+      shortsPrev.disabled = currentShortIndex === 0;
+      shortsNext.disabled = currentShortIndex >= currentShortsVideos.length - 1 && !currentChannelHasNext;
+      recordWatchedVideo(video);
+    }
+
+    function moveShort(direction) {
+      const next = currentShortIndex + direction;
+      if (next >= 0 && next < currentShortsVideos.length) {
+        renderShortsViewer(currentShortsVideos, next);
+      } else if (direction > 0 && currentChannelHasNext && currentChannelId) {
+        openChannel(currentChannelId, currentPage + 1, 'shorts', currentChannelSort);
       }
     }
 
@@ -1006,12 +1129,20 @@ footer{background:#fff;border-color:#eee;color:#777}
       appLayout.classList.toggle('search-mode', Boolean(currentQuery));
       currentChannelId = '';
       currentChannelType = 'videos';
+      currentChannelSort = 'newest';
+      currentChannelHasNext = false;
+      currentShortsVideos = [];
+      currentShortIndex = 0;
       currentPage = lastSearchPage;
       historyPanel.classList.remove('visible');
       sideHistory.classList.remove('active');
       sideHome.classList.add('active');
       clearWatchHistoryButton.hidden = true;
       channelPanel.classList.remove('visible');
+      shortsViewer.hidden = true;
+      shortsPlayer.removeAttribute('src');
+      results.hidden = false;
+      channelSort.hidden = true;
       hero.hidden = false;
       chips.hidden = false;
       searchFilters.hidden = false;
@@ -1238,12 +1369,6 @@ footer{background:#fff;border-color:#eee;color:#777}
     document.querySelectorAll('[data-channel-search]').forEach(button => {
       button.addEventListener('click', () => search(button.dataset.channelSearch, 1));
     });
-    document.getElementById('show-more-channels').addEventListener('click', () => {
-      sideChannelList.classList.toggle('expanded');
-      sideChannelList.querySelectorAll('.side-channel').forEach((item, index) => {
-        if (index >= 7) item.hidden = !item.hidden;
-      });
-    });
     chipsNext.addEventListener('click', () => {
       document.querySelector('.chips').scrollBy({ left: 320, behavior: 'smooth' });
     });
@@ -1296,17 +1421,31 @@ footer{background:#fff;border-color:#eee;color:#777}
 
     previousPage.addEventListener('click', () => {
       if (currentPage <= 1) return;
-      if (pageMode === 'channel') openChannel(currentChannelId, currentPage - 1, currentChannelType);
+      if (pageMode === 'channel') openChannel(currentChannelId, currentPage - 1, currentChannelType, currentChannelSort);
       else search(currentQuery, currentPage - 1, currentFilter);
     });
     nextPage.addEventListener('click', () => {
-      if (pageMode === 'channel') openChannel(currentChannelId, currentPage + 1, currentChannelType);
+      if (pageMode === 'channel') openChannel(currentChannelId, currentPage + 1, currentChannelType, currentChannelSort);
       else if (currentQuery && lastSearchHasNext) search(currentQuery, currentPage + 1, currentFilter);
     });
     channelTabs.querySelectorAll('[data-channel-type]').forEach(button => {
       button.addEventListener('click', () => {
-        if (!button.hidden && currentChannelId) openChannel(currentChannelId, 1, button.dataset.channelType);
+        if (!button.hidden && currentChannelId) openChannel(currentChannelId, 1, button.dataset.channelType, currentChannelSort);
       });
+    });
+    channelSortButtons.forEach(button => {
+      button.addEventListener('click', () => {
+        if (currentChannelId && ['newest', 'popular', 'oldest'].includes(button.dataset.channelSort)) {
+          openChannel(currentChannelId, 1, currentChannelType, button.dataset.channelSort);
+        }
+      });
+    });
+    shortsPrev.addEventListener('click', () => moveShort(-1));
+    shortsNext.addEventListener('click', () => moveShort(1));
+    channelSearchTab.addEventListener('click', () => {
+      input.value = channelName.textContent || '';
+      clearSearchButton.hidden = !input.value.trim();
+      input.focus();
     });
     channelBack.addEventListener('click', returnToSearchResults);
 
@@ -1335,6 +1474,10 @@ footer{background:#fff;border-color:#eee;color:#777}
       sideHome.classList.add('active');
       clearWatchHistoryButton.hidden = true;
       channelPanel.classList.remove('visible');
+      shortsViewer.hidden = true;
+      shortsPlayer.removeAttribute('src');
+      results.hidden = false;
+      channelSort.hidden = true;
       hero.hidden = false;
       chips.hidden = false;
       searchFilters.hidden = false;
