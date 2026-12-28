@@ -747,6 +747,139 @@ async function searchWithInvidious(query, page, filter = 'all') {
   return { videos, hasNext: videos.length >= 20 };
 }
 
+
+function decodeXmlEntities(value) {
+  return String(value || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi, '$1')
+    .replace(/&#(x[0-9a-f]+|\d+);/gi, (_, code) => {
+      const number = code[0].toLowerCase() === 'x'
+        ? Number.parseInt(code.slice(1), 16)
+        : Number.parseInt(code, 10);
+      return Number.isFinite(number) && number >= 0 && number <= 0x10ffff
+        ? String.fromCodePoint(number)
+        : '';
+    })
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;/gi, "'")
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function readXmlField(xml, name) {
+  const match = String(xml || '').match(new RegExp('<' + name + '(?:\\s[^>]*)?>([\\s\\S]*?)</' + name + '>', 'i'));
+  return match ? decodeXmlEntities(match[1]) : '';
+}
+
+function youtubeVideoFromUrl(rawUrl) {
+  try {
+    let url = new URL(String(rawUrl || '').trim());
+    if (url.hostname === 'www.bing.com' || url.hostname === 'bing.com') {
+      const encoded = url.searchParams.get('u') || '';
+      if (encoded.startsWith('a1')) {
+        const decoded = Buffer.from(encoded.slice(2), 'base64').toString('utf8');
+        if (/^https?:\/\//i.test(decoded)) url = new URL(decoded);
+      }
+    }
+    const host = url.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    let videoId = '';
+    let contentType = 'videos';
+    if (host === 'youtu.be') {
+      videoId = url.pathname.split('/').filter(Boolean)[0] || '';
+    } else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const parts = url.pathname.split('/').filter(Boolean);
+      if (url.pathname === '/watch') videoId = url.searchParams.get('v') || '';
+      else if (['shorts', 'live', 'embed', 'v'].includes(parts[0]) && parts[1]) {
+        videoId = parts[1];
+        if (parts[0] === 'shorts') contentType = 'shorts';
+      }
+    }
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(videoId)) return null;
+    return { videoId, contentType };
+  } catch {
+    return null;
+  }
+}
+
+function normalizeBingRssVideo(item, filter) {
+  const parsed = youtubeVideoFromUrl(item.link);
+  if (!parsed) return null;
+  if (filter === 'shorts' && parsed.contentType !== 'shorts') return null;
+  if (filter !== 'shorts' && parsed.contentType === 'shorts') return null;
+  const published = item.published ? new Date(item.published) : null;
+  return {
+    type: 'video',
+    contentType: filter === 'shorts' ? 'shorts' : 'videos',
+    title: item.title || 'Vídeo do YouTube',
+    videoId: parsed.videoId,
+    author: 'YouTube',
+    authorId: '',
+    authorUrl: '',
+    authorThumbnails: [],
+    videoThumbnails: [{
+      quality: 'high',
+      url: 'https://i.ytimg.com/vi/' + parsed.videoId + '/hqdefault.jpg'
+    }],
+    description: item.description || '',
+    viewCount: 0,
+    publishedText: published && Number.isFinite(published.getTime())
+      ? 'Encontrado em ' + published.toLocaleDateString('pt-PT')
+      : '',
+    lengthSeconds: 0,
+    liveNow: false,
+    isUpcoming: false,
+    isPremiere: false,
+    liveState: 'video'
+  };
+}
+
+async function searchWithBingRss(query, page, filter = 'all') {
+  if (filter === 'live') {
+    throw new Error('A pesquisa alternativa não consegue confirmar transmissões ao vivo.');
+  }
+  const siteFilter = filter === 'shorts' ? 'site:youtube.com/shorts' : 'site:youtube.com/watch';
+  const recentFilter = filter === 'recent'
+    ? ' after:' + new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    : '';
+  const searchQuery = siteFilter + ' ' + query + recentFilter;
+  const params = new URLSearchParams({
+    q: searchQuery,
+    format: 'rss',
+    mkt: 'pt-PT',
+    count: '25',
+    first: String((Math.max(1, page) - 1) * 25 + 1),
+    safeSearch: 'Strict'
+  });
+  const response = await fetch('https://www.bing.com/search?' + params.toString(), {
+    method: 'GET',
+    headers: {
+      Accept: 'application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36'
+    },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error('Bing RSS respondeu com HTTP ' + response.status + '.');
+  const xml = await response.text();
+  const items = Array.from(xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi))
+    .map(match => ({
+      title: readXmlField(match[1], 'title'),
+      link: readXmlField(match[1], 'link'),
+      description: readXmlField(match[1], 'description'),
+      published: readXmlField(match[1], 'pubDate')
+    }))
+    .filter(item => item.link);
+  const videos = items.map(item => normalizeBingRssVideo(item, filter)).filter(Boolean);
+  if (!videos.length) {
+    throw new Error('Bing RSS não encontrou links diretos de vídeos do YouTube para esta pesquisa.');
+  }
+  activeSearchProvider = 'Bing RSS (sem chave)';
+  providerStatus = 'disponível';
+  return { videos, hasNext: videos.length >= 20 };
+}
+
 const sourcePins = new Map();
 
 function pinKey(filter, query) {
@@ -764,10 +897,12 @@ async function searchVideos(query, page, filter = 'all') {
   const pinned = sourcePins.get(pinKey(filter, query));
   const tryPiped = () => searchWithPiped(query, page, filter).then(result => ({ ...result, source: 'piped' }));
   const tryInvidious = () => searchWithInvidious(query, page, filter).then(result => ({ ...result, source: 'invidious' }));
+  const tryBing = () => searchWithBingRss(query, page, filter).then(result => ({ ...result, source: 'bing' }));
 
   try {
     let result = null;
-    if (pinned === 'piped') result = await tryPiped();
+    if (pinned === 'bing') result = await tryBing();
+    else if (pinned === 'piped') result = await tryPiped();
     else if (pinned === 'invidious' || filter !== 'all') result = await tryInvidious();
     else {
       result = await Promise.any([
@@ -788,6 +923,22 @@ async function searchVideos(query, page, filter = 'all') {
     publicErrors.push(reason);
     console.warn('[PlayHub] fontes públicas falharam:', reason);
     if (pinned) sourcePins.delete(pinKey(filter, query));
+  }
+
+  // Última alternativa sem chave: pesquisa resultados web indexados e mantém apenas URLs reais do YouTube.
+  if (pinned !== 'bing') {
+    try {
+      const result = await tryBing();
+      if (result && result.videos.length) {
+        sourcePins.set(pinKey(filter, query), 'bing');
+        if (sourcePins.size > 80) sourcePins.delete(sourcePins.keys().next().value);
+        delete result.source;
+        return result;
+      }
+    } catch (error) {
+      publicErrors.push('Bing RSS: ' + (error && error.message ? error.message : String(error)));
+      console.warn('[PlayHub] pesquisa de reserva via Bing RSS falhou:', error && error.message ? error.message : error);
+    }
   }
 
   // Última tentativa no YouTube.js: pode voltar a funcionar se o bloqueio temporário for removido.
@@ -976,9 +1127,8 @@ async function proxyApi(req, res, requestUrl) {
       providerStatus = 'temporariamente indisponível';
       const detail = error && error.message ? error.message : String(error);
       console.error('[PlayHub] erro na pesquisa:', detail);
-      const blockedByYouTube = !process.env.YOUTUBE_API_KEY && /status code 403/i.test(detail);
-      const message = blockedByYouTube
-        ? 'O YouTube está a bloquear os pedidos deste servidor. Para reativar a pesquisa, configura YOUTUBE_API_KEY com uma chave da YouTube Data API v3 no Render.'
+      const message = /status code 403/i.test(detail) && !process.env.YOUTUBE_API_KEY
+        ? 'As fontes públicas de pesquisa recusaram temporariamente este servidor. O PlayHub tentou alternativas sem chave, mas nenhuma respondeu. Tenta novamente mais tarde; não é necessário configurar YOUTUBE_API_KEY.'
         : detail;
       return sendJson(res, 502, { error: message });
     }
