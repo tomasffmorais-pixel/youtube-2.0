@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0f0f0f">
   <meta name="description" content="Pesquisa e vê vídeos públicos numa única página, sem criar conta.">
+  <link rel="preconnect" href="https://playhub-search.onrender.com" crossorigin>
+  <link rel="preconnect" href="https://i.ytimg.com">
+  <link rel="dns-prefetch" href="https://suggestqueries.google.com">
   <title>PlayHub — vídeos sem conta</title>
   <style>
 :root{color-scheme:dark;--bg:#0f0f0f;--line:#303030;--text:#f1f1f1;--muted:#aaa;--accent:#ff3048;--sidebar:224px;--header:64px}
@@ -353,6 +356,9 @@ footer{background:#fff;border-color:#eee;color:#777}
 .app-layout.search-mode .grid{grid-template-columns:minmax(0,1fr)!important;max-width:1120px}
 .feed-end{min-height:28px;margin:8px 0 24px;color:#606060;text-align:center;font-size:13px}
 .feed-end:empty{min-height:48px}
+html{scroll-behavior:auto}
+.video-card{content-visibility:auto;contain-intrinsic-size:auto 320px}
+.app-layout.search-mode .video-card{contain-intrinsic-size:auto 168px}
 @media(max-width:900px){
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .app-layout.search-mode .grid{grid-template-columns:minmax(0,1fr)!important}
@@ -899,20 +905,39 @@ footer{background:#fff;border-color:#eee;color:#777}
 
     function thumbnailFor(video) {
       const thumbs = Array.isArray(video.videoThumbnails) ? video.videoThumbnails : [];
-      const preferred = ['maxres', 'high', 'medium', 'default'];
+      const preferred = ['sddefault', 'high', 'hq', 'medium', 'default'];
+      let url = '';
       for (const quality of preferred) {
         const match = thumbs.find(item => String(item.quality || '').toLowerCase().includes(quality));
-        if (match?.url) return match.url;
+        if (match?.url) { url = match.url; break; }
       }
-      return thumbs[0]?.url || 'https://i.ytimg.com/vi/' + encodeURIComponent(video.videoId) + '/hqdefault.jpg';
+      if (!url) url = thumbs.find(item => item && item.url && !/maxres/i.test(String(item.quality || '') + item.url))?.url || thumbs[0]?.url || '';
+      if (!url) url = 'https://i.ytimg.com/vi/' + encodeURIComponent(video.videoId) + '/hqdefault.jpg';
+      return String(url)
+        .replace('/maxresdefault.jpg', '/hqdefault.jpg')
+        .replace('vi_webp/maxres', 'vi/hqdefault');
+    }
+
+    const searchCache = new Map();
+    function readSearchCache(key, filter) {
+      const hit = searchCache.get(key);
+      if (!hit) return null;
+      const maxAge = filter === 'live' ? 20000 : 180000;
+      if (Date.now() - hit.at > maxAge) {
+        searchCache.delete(key);
+        return null;
+      }
+      return hit.value;
     }
 
     async function fetchFromInstances(query, page, controller, filter = 'all') {
       if (controller.signal.aborted) throw new DOMException('Pedido cancelado', 'AbortError');
+      const cacheKey = filter + '|' + page + '|' + String(query).toLocaleLowerCase('pt-PT');
+      const cached = readSearchCache(cacheKey, filter);
+      if (cached) return cached;
       const endpoint = API_BASE + '/api/v1/search?q=' + encodeURIComponent(query) + '&page=' + page + '&filter=' + encodeURIComponent(filter);
       const response = await fetch(endpoint, {
         method:'GET',
-        cache:'no-store',
         headers:{ 'Accept':'application/json' },
         signal:controller.signal
       });
@@ -920,10 +945,13 @@ footer{background:#fff;border-color:#eee;color:#777}
       if (!response.ok) throw new Error(data.error || 'Pesquisa indisponível (HTTP ' + response.status + ').');
       const instance = response.headers.get('X-PlayHub-Instance');
       if (instance) activeInstance = instance;
-      return {
+      const value = {
         videos: Array.isArray(data.videos) ? data.videos : [],
         hasNext: Boolean(data.hasNext)
       };
+      searchCache.set(cacheKey, { at: Date.now(), value });
+      if (searchCache.size > 70) searchCache.delete(searchCache.keys().next().value);
+      return value;
     }
 
     function getChannelId(video) {
@@ -999,7 +1027,7 @@ footer{background:#fff;border-color:#eee;color:#777}
       }
 
       const fragment = document.createDocumentFragment();
-      list.forEach(video => {
+      list.forEach((video, index) => {
         const card = document.createElement('article');
         card.className = 'video-card';
         const title = escapeHTML(video.title || 'Vídeo sem título');
@@ -1023,8 +1051,9 @@ footer{background:#fff;border-color:#eee;color:#777}
         openButton.type = 'button';
         openButton.className = 'video-open';
         openButton.setAttribute('aria-label', (isLive || isUpcoming ? 'Ver transmissão ' : 'Reproduzir ') + (video.title || 'vídeo'));
+        const eager = !append && index < 4;
         openButton.innerHTML =
-          '<div class="thumb-wrap"><img class="thumb" loading="lazy" src="' + thumbnail + '" alt="" referrerpolicy="no-referrer">' + badge + '</div>' +
+          '<div class="thumb-wrap"><img class="thumb" ' + (eager ? 'fetchpriority="high" loading="eager"' : 'loading="lazy"') + ' decoding="async" src="' + thumbnail + '" alt="" referrerpolicy="no-referrer">' + badge + '</div>' +
           '<div class="video-info"><div class="video-copy" style="padding-left:2px">' +
           '<p class="video-title">' + title + '</p></div></div>';
         openButton.addEventListener('click', () => playVideo(video));
@@ -1080,7 +1109,6 @@ footer{background:#fff;border-color:#eee;color:#777}
       if (controller.signal.aborted) throw new DOMException('Pedido cancelado', 'AbortError');
       const response = await fetch(API_BASE + path, {
         method:'GET',
-        cache:'no-store',
         headers:{ 'Accept':'application/json' },
         signal:controller.signal
       });
@@ -1363,17 +1391,27 @@ footer{background:#fff;border-color:#eee;color:#777}
         const token = feedToken;
         homeQueries = rankedInterests(4).map(item => item.label);
         if (!homeQueries.length) homeQueries = ['vídeos populares'];
-        const batches = await Promise.all(homeQueries.map(query =>
-          fetchFromInstances(query, 1, controller, 'all').catch(() => ({ videos: [], hasNext: false }))
-        ));
+        const loadQuery = query => fetchFromInstances(query, 1, controller, 'all').catch(() => ({ videos: [], hasNext: false }));
+        const primary = await loadQuery(homeQueries[0]);
         if (controller.signal.aborted || token !== feedToken) return;
-        const mixed = interleaveBatches(batches);
-        lastSearchVideos = mixed;
+        if (primary.videos.length) {
+          renderVideos(primary.videos);
+          feedPage = 1;
+          setStatus('');
+        }
+        const extras = homeQueries.length > 1
+          ? await Promise.all(homeQueries.slice(1).map(loadQuery))
+          : [];
+        if (controller.signal.aborted || token !== feedToken) return;
+        const extraVideos = interleaveBatches(extras);
+        if (extraVideos.length) renderVideos(extraVideos, primary.videos.length > 0);
+        else if (!primary.videos.length) renderVideos([]);
+        const batches = [primary, ...extras];
+        lastSearchVideos = interleaveBatches(batches);
         lastSearchHasNext = batches.some(batch => batch.hasNext);
         feedPage = 1;
-        feedHasNext = lastSearchHasNext && mixed.length > 0;
-        renderVideos(mixed);
-        setFeedEnd(feedHasNext ? '' : (mixed.length ? 'Não há mais vídeos.' : ''));
+        feedHasNext = lastSearchHasNext && Boolean(results.querySelector('.video-card'));
+        setFeedEnd(feedHasNext ? '' : (results.querySelector('.video-card') ? 'Não há mais vídeos.' : ''));
         setStatus('');
       } catch (error) {
         if (error.name === 'AbortError') return;
@@ -1442,7 +1480,7 @@ footer{background:#fff;border-color:#eee;color:#777}
         const added = renderVideos(videos, page > 1);
         feedHasNext = Boolean(searchResult.hasNext) && (page > 1 ? added > 0 : videos.length > 0);
         setFeedEnd(!feedHasNext && results.querySelector('.video-card') ? 'Não há mais vídeos sobre esta pesquisa.' : '');
-        if (!autoRefresh) window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (!autoRefresh) window.scrollTo({ top: 0, behavior: 'auto' });
         renderChannelSuggestions(videos, cleanQuery);
         // A lista de resultados é autoexplicativa; não mostrar mensagens redundantes após a pesquisa.
         setStatus(videos.length ? '' : 'A pesquisa não encontrou resultados.', videos.length ? 'success' : '');
@@ -1663,10 +1701,20 @@ footer{background:#fff;border-color:#eee;color:#777}
         hideSuggest();
         return;
       }
-      suggestTimer = setTimeout(() => loadSuggest(query), 160);
+      suggestTimer = setTimeout(() => loadSuggest(query), 220);
     }
 
+    const suggestCache = new Map();
+
     function loadSuggest(query) {
+      const key = query.toLocaleLowerCase('pt-PT');
+      const cached = suggestCache.get(key);
+      if (cached) {
+        suggestItems = cached;
+        suggestIndex = -1;
+        renderSuggest();
+        return;
+      }
       const requestId = ++suggestRequest;
       const callbackName = 'playhubSuggest' + requestId;
       const script = document.createElement('script');
@@ -1683,6 +1731,10 @@ footer{background:#fff;border-color:#eee;color:#777}
           .filter((item, index, all) => item && all.findIndex(other => other.toLocaleLowerCase('pt-PT') === item.toLocaleLowerCase('pt-PT')) === index)
           .slice(0, 8);
         suggestIndex = -1;
+        if (suggestItems.length) {
+          suggestCache.set(key, suggestItems.slice());
+          if (suggestCache.size > 40) suggestCache.delete(suggestCache.keys().next().value);
+        }
         renderSuggest();
       }
       window[callbackName] = finish;
