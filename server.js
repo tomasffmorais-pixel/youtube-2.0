@@ -601,6 +601,25 @@ async function searchVideos(query, page, filter = 'all') {
     publicErrors.join(' | ') +
     '. Experimenta novamente mais tarde.');
 }
+async function fetchNewestChannelPage(channelId, type, page) {
+  const endpointType = type === 'live' ? 'streams' : type === 'shorts' ? 'shorts' : 'videos';
+  const params = new URLSearchParams({
+    page: String(page),
+    sort_by: 'newest',
+    region: 'PT',
+    hl: 'pt-PT'
+  });
+  const result = await firstWorkingInstance(
+    INVIDIOUS_PUBLIC_INSTANCES,
+    base => base + '/api/v1/channels/' + encodeURIComponent(channelId) + '/' + endpointType + '?' + params.toString(),
+    data => Array.isArray(data)
+  );
+  return result.data
+    .filter(item => item && item.type === 'video')
+    .map(item => normalizeInvidiousVideo(item, type))
+    .filter(Boolean);
+}
+
 async function getChannel(channelId, page, type = 'videos') {
   const tabs = {
     videos: { method: 'getVideos', key: 'videos' },
@@ -627,12 +646,20 @@ async function getChannel(channelId, page, type = 'videos') {
 
     let feed = null;
     let videos = [];
-    if (channelInfo.tabs[selectedTab.key]) {
-      feed = await baseChannel[selectedTab.method]();
-      if (type === 'videos') {
-        feed = await preferNewestChannelVideos(feed, channelId);
+    let usePublicChannelPages = false;
+    if (channelInfo.tabs[selectedTab.key] || type === 'live') {
+      try {
+        videos = await fetchNewestChannelPage(channelId, type, 1);
+        usePublicChannelPages = true;
+        console.log('[PlayHub] canal ' + channelId + ': conteúdos mais recentes carregados via Invidious (' + videos.length + ').');
+      } catch (error) {
+        console.warn('[PlayHub] fonte alternativa do canal indisponível para ' + channelId + ':', error.message);
+        if (channelInfo.tabs[selectedTab.key]) {
+          feed = await baseChannel[selectedTab.method]();
+          if (type === 'videos') feed = await preferNewestChannelVideos(feed, channelId);
+          videos = normalizeVideos(feed.videos, channelInfo, type);
+        }
       }
-      videos = normalizeVideos(feed.videos, channelInfo, type);
     }
 
     if (type === 'live' && currentLive) {
@@ -644,6 +671,7 @@ async function getChannel(channelId, page, type = 'videos') {
     state = {
       channel: channelInfo,
       feed,
+      usePublicChannelPages,
       pages: [videos]
     };
     channelSessions.set(sessionKey, state);
@@ -651,13 +679,18 @@ async function getChannel(channelId, page, type = 'videos') {
   } else if (page > state.pages.length + 1) {
     return { channel: state.channel, videos: [], hasNext: false };
   }
-  while (state.pages.length < page && state.feed && state.feed.has_continuation) {
+  while (state.pages.length < page && state.usePublicChannelPages && state.pages.length < page) {
+    const nextVideos = await fetchNewestChannelPage(channelId, type, state.pages.length + 1);
+    state.pages.push(nextVideos);
+    if (nextVideos.length < 20) break;
+  }
+  while (state.pages.length < page && !state.usePublicChannelPages && state.feed && state.feed.has_continuation) {
     state.feed = await state.feed.getContinuation();
     state.pages.push(normalizeVideos(state.feed.videos, state.channel, type));
   }
   const videos = state.pages[page - 1] || [];
   const hasNext = page < state.pages.length ||
-    (page === state.pages.length && Boolean(state.feed && state.feed.has_continuation));
+    (page === state.pages.length && (state.usePublicChannelPages ? videos.length >= 20 : Boolean(state.feed && state.feed.has_continuation)));
   providerStatus = 'disponível';
   return { channel: state.channel, videos, hasNext };
 }
