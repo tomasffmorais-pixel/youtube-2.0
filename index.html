@@ -196,6 +196,11 @@ footer{background:#fff;border-color:#eee;color:#777}
 .search-result-title,.search-result-description{display:none}
 .app-layout.search-mode .search-result-title{display:-webkit-box}
 .app-layout.search-mode .search-result-description{display:block;margin-top:8px;color:#606060;line-height:1.5}
+ 
+/* Os dados do canal ficam sempre visíveis nos resultados de pesquisa. */
+.app-layout.search-mode .video-card>.video-info .channel-link{display:block;visibility:visible;opacity:1;margin:6px 0 3px;color:#606060;font-size:13px;font-weight:400}
+.app-layout.search-mode .video-card>.video-info .channel-link:disabled{opacity:1;cursor:default}
+.app-layout.search-mode .video-card>.video-info .video-avatar{display:grid}
 </style>
 </head>
 <body>
@@ -613,13 +618,13 @@ footer{background:#fff;border-color:#eee;color:#777}
 
     function getChannelId(video) {
       const direct = video.authorId || video.channelId || '';
-      if (direct) {
-        const directId = String(direct);
-        return directId.startsWith('/') ? directId.slice(1) : directId;
-      }
-      const parts = String(video.authorUrl || '').split('/').filter(Boolean);
-      const channelIndex = parts.indexOf('channel');
-      return channelIndex >= 0 ? (parts[channelIndex + 1] || '') : '';
+      const directText = String(direct || '');
+      const directMatch = directText.match(/(?:^|\/)channel\/([a-zA-Z0-9_-]{10,64})/);
+      if (directMatch) return directMatch[1];
+      if (/^[a-zA-Z0-9_-]{10,64}$/.test(directText)) return directText;
+      const authorUrl = String(video.authorUrl || video.uploaderUrl || '');
+      const match = authorUrl.match(/(?:youtube\.com\/)?(?:\/)?channel\/([a-zA-Z0-9_-]{10,64})/i);
+      return match ? match[1] : '';
     }
 
     function getChannelAvatar(video) {
@@ -643,7 +648,8 @@ footer{background:#fff;border-color:#eee;color:#777}
         const title = escapeHTML(video.title || 'Vídeo sem título');
         const views = escapeHTML(formatCount(video.viewCount));
         const published = escapeHTML(video.publishedText || '');
-        const initial = escapeHTML((video.author || 'V').trim().charAt(0).toUpperCase());
+        const authorName = String(video.author || video.channelTitle || video.uploaderName || '').trim() || 'Canal não identificado';
+        const initial = escapeHTML(authorName.charAt(0).toUpperCase());
         const thumbnail = escapeHTML(thumbnailFor(video));
         const channelId = getChannelId(video);
         const avatarUrl = getChannelAvatar(video);
@@ -670,8 +676,8 @@ footer{background:#fff;border-color:#eee;color:#777}
         const avatar = document.createElement('button');
         avatar.type = 'button';
         avatar.className = 'video-avatar';
-        avatar.title = 'Abrir canal ' + (video.author || '');
-        avatar.setAttribute('aria-label', 'Abrir canal ' + (video.author || ''));
+        avatar.title = 'Abrir canal ' + authorName;
+        avatar.setAttribute('aria-label', 'Abrir canal ' + authorName);
         if (avatarUrl) {
           const image = document.createElement('img');
           image.src = avatarUrl;
@@ -696,8 +702,9 @@ footer{background:#fff;border-color:#eee;color:#777}
         const channelButton = document.createElement('button');
         channelButton.type = 'button';
         channelButton.className = 'channel-link';
-        channelButton.textContent = video.author || 'Canal desconhecido';
+        channelButton.textContent = authorName;
         channelButton.disabled = !channelId;
+        if (!channelId) channelButton.title = 'O nome do canal está disponível, mas o identificador não foi fornecido pela fonte.';
         channelButton.addEventListener('click', () => channelId && openChannel(channelId));
         const meta = document.createElement('p');
         meta.className = 'video-meta';
@@ -936,20 +943,8 @@ footer{background:#fff;border-color:#eee;color:#777}
         lastSearchVideos = videos;
         lastSearchHasNext = searchResult.hasNext;
         renderVideos(videos);
-        const statusMessage = currentFilter === 'live'
-          ? (videos.length
-            ? 'Transmissões em direto encontradas. A lista atualiza-se automaticamente de minuto a minuto.'
-            : 'Não foram encontradas transmissões em direto para esta pesquisa.')
-          : currentFilter === 'recent'
-            ? (videos.length
-              ? 'Vídeos publicados nos últimos 7 dias.'
-              : 'Não foram encontrados vídeos dos últimos 7 dias para esta pesquisa.')
-            : (videos.length
-              ? 'Pesquisa concluída. Escolhe um vídeo para o reproduzir aqui.'
-              : 'A pesquisa não encontrou resultados.');
-        setStatus(autoRefresh && currentFilter === 'live' && videos.length
-          ? 'Transmissões em direto atualizadas. A lista renova-se automaticamente a cada minuto.'
-          : statusMessage, videos.length ? 'success' : '');
+        // A lista de resultados é autoexplicativa; não mostrar mensagens redundantes após a pesquisa.
+        setStatus(videos.length ? '' : 'A pesquisa não encontrou resultados.', videos.length ? 'success' : '');
         pagination.hidden = false;
         previousPage.disabled = page <= 1;
         nextPage.disabled = !searchResult.hasNext;
