@@ -53,7 +53,33 @@ footer{margin-left:var(--sidebar);border-top:1px solid #242424;padding:21px 18px
 @media(max-width:1450px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1050px){:root{--sidebar:76px}.sidebar{padding:12px 5px 24px}.side-item{flex-direction:column;justify-content:center;gap:5px;min-height:66px;padding:7px 2px;font-size:10px}.side-icon{font-size:19px}.side-heading,.side-divider,.side-note{display:none}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar{grid-template-columns:1fr minmax(240px,min(52vw,620px)) 1fr;gap:12px;padding:0 15px}}
 @media(max-width:620px){.player-layout.has-live-chat{grid-template-columns:1fr}.live-chat-frame{display:none}:root{--header:106px;--sidebar:0px}.topbar{height:var(--header);grid-template-columns:1fr auto;grid-template-rows:48px 46px;gap:3px 8px;padding:4px 12px 7px}.topbar-left{gap:10px}.topbar-actions{grid-column:2;grid-row:1}.account-note{padding:6px 9px;font-size:11px}.searchbar{grid-column:1/-1;grid-row:2}.searchbar input{height:40px;font-size:14px}.searchbar button{height:40px;width:56px}.voice-search{width:36px;height:36px}.app-layout,.sidebar-collapsed{display:block}.sidebar{display:flex;position:sticky;top:var(--header);z-index:10;width:100%;height:auto;padding:5px 8px;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid #292929}.side-nav{display:flex;gap:5px}.side-item{flex:0 0 auto;flex-direction:row;min-height:38px;gap:7px;padding:0 10px;font-size:12px}.side-icon{font-size:15px}.main-content{padding:19px 12px 35px}.hero{display:block;margin-bottom:13px}h1{font-size:21px}.chips{margin-bottom:18px;gap:7px}.chip{padding:7px 11px}.search-filters{gap:7px;margin:-8px 0 17px}.filter-chip,.filter-refresh{padding:7px 10px}.filter-refresh{margin-left:0}.grid{grid-template-columns:1fr;gap:25px}.thumb-wrap{border-radius:11px}.video-info{padding-top:9px}.player-section{padding:9px}.player-layout{grid-template-columns:1fr;gap:10px}.now-playing{padding:4px 2px 8px}.now-playing h2{font-size:17px}.channel-panel{padding:15px}.channel-avatar{flex-basis:64px;width:64px;height:64px;font-size:24px}.channel-heading h2{font-size:20px}footer{margin-left:0;padding:17px 12px 25px}.sidebar-collapsed{grid-template-columns:1fr}.sidebar-collapsed .sidebar{padding:5px 8px}.sidebar-collapsed .side-item{flex-direction:row;justify-content:flex-start;gap:7px;min-height:38px;padding:0 10px;font-size:12px}.sidebar-collapsed .side-note,.sidebar-collapsed .side-heading,.sidebar-collapsed .side-divider{display:none}}
-  </style>
+  
+/* PlayHub interface refresh: familiar video-platform layout, with original branding. */
+:root{--bg:#0f0f0f;--line:#303030;--text:#f1f1f1;--muted:#aaa;--accent:#ff3048;--sidebar:240px;--header:56px}
+.topbar{height:var(--header);grid-template-columns:minmax(190px,1fr) minmax(260px,min(42vw,640px)) minmax(190px,1fr);gap:28px;padding:0 22px;border-bottom:0;background:#0f0f0f}
+.brand{font-size:20px;letter-spacing:-.7px}.brand-mark{width:33px;height:24px;border-radius:7px}
+.menu-toggle{width:40px;height:40px}
+.app-layout{grid-template-columns:var(--sidebar) minmax(0,1fr)}
+.sidebar{top:var(--header);height:calc(100vh - var(--header));padding:12px 12px 24px;border:0}
+.side-item{min-height:40px;gap:22px;border-radius:9px;padding:0 12px}
+.side-item.active{background:#272727}
+.main-content{max-width:none;padding:22px clamp(20px,2.4vw,38px) 46px}
+.chips{position:sticky;top:var(--header);z-index:8;margin:0 -2px 25px;padding:10px 2px 13px;background:rgba(15,15,15,.97);backdrop-filter:blur(12px)}
+.chip{border-radius:8px;padding:8px 13px;background:#272727}
+.chip:first-child{background:#f1f1f1;color:#161616}
+.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:38px 16px}
+.thumb-wrap{border-radius:12px}
+.video-info{gap:12px;padding-top:12px}
+.video-title{font-size:14px;font-weight:650;line-height:1.4}
+.video-avatar{width:36px;height:36px;flex-basis:36px}
+.video-meta,.channel-link{font-size:12px}
+.player-section,.channel-panel,.history-panel{border:0;border-radius:14px;background:#181818}
+.section-heading{margin-top:24px}
+@media(max-width:1450px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1050px){:root{--sidebar:76px}.topbar{grid-template-columns:1fr minmax(240px,min(52vw,620px)) 1fr;gap:12px;padding:0 15px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){:root{--header:106px;--sidebar:0px}.topbar{height:var(--header)}.chips{top:var(--header)}.grid{grid-template-columns:1fr;gap:25px}.main-content{padding:15px 12px 35px}}
+
+</style>
 </head>
 <body>
   <header class="topbar">
