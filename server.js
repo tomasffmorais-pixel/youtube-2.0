@@ -190,7 +190,7 @@ function mapChannel(channel) {
     verified: false, bannerUrl: '',
     tabs: {
       videos: Boolean(channel && channel.has_videos),
-      shorts: Boolean(channel && channel.has_shorts),
+      shorts: true,
       live: Boolean(channel && channel.has_live_streams)
     }
   };
@@ -604,10 +604,11 @@ async function searchVideos(query, page, filter = 'all') {
     publicErrors.join(' | ') +
     '. Experimenta novamente mais tarde.');
 }
-async function fetchNewestChannelPage(channelId, type, page, continuation = '') {
+async function fetchNewestChannelPage(channelId, type, page, continuation = '', sort = 'newest') {
   const endpointType = type === 'live' ? 'streams' : type === 'shorts' ? 'shorts' : 'videos';
+  const sortBy = ['newest', 'popular', 'oldest'].includes(sort) ? sort : 'newest';
   const params = new URLSearchParams({
-    sort_by: 'newest',
+    sort_by: sortBy,
     page: String(page),
     region: 'PT',
     hl: 'pt-PT'
@@ -628,7 +629,7 @@ async function fetchNewestChannelPage(channelId, type, page, continuation = '') 
   };
 }
 
-async function getChannel(channelId, page, type = 'videos') {
+async function getChannel(channelId, page, type = 'videos', sort = 'newest') {
   const tabs = {
     videos: { method: 'getVideos', key: 'videos' },
     shorts: { method: 'getShorts', key: 'shorts' },
@@ -637,7 +638,8 @@ async function getChannel(channelId, page, type = 'videos') {
   const selectedTab = tabs[type];
   if (!selectedTab) throw new Error('Separador de canal inválido.');
   const client = await getYouTube();
-  const sessionKey = channelId + ':' + type;
+  const sortBy = ['newest', 'popular', 'oldest'].includes(sort) ? sort : 'newest';
+  const sessionKey = channelId + ':' + type + ':' + sortBy;
   let state = channelSessions.get(sessionKey);
   if (page === 1 || !state) {
     const baseChannel = await client.getChannel(channelId);
@@ -648,7 +650,7 @@ async function getChannel(channelId, page, type = 'videos') {
     const currentLive = await resolveCurrentLiveVideo(client, channelInfo);
     if (currentLive) channelInfo.tabs.live = true;
 
-    if (!channelInfo.tabs[selectedTab.key] && type !== 'live') {
+    if (!channelInfo.tabs[selectedTab.key] && type !== 'live' && type !== 'shorts') {
       return { channel: channelInfo, videos: [], hasNext: false };
     }
 
@@ -656,18 +658,18 @@ async function getChannel(channelId, page, type = 'videos') {
     let videos = [];
     let usePublicChannelPages = false;
     let publicContinuation = '';
-    if (channelInfo.tabs[selectedTab.key] || type === 'live') {
+    if (channelInfo.tabs[selectedTab.key] || type === 'live' || type === 'shorts') {
       try {
-        const newestPage = await fetchNewestChannelPage(channelId, type, 1);
+        const newestPage = await fetchNewestChannelPage(channelId, type, 1, '', sortBy);
         videos = newestPage.videos;
         publicContinuation = newestPage.continuation;
         usePublicChannelPages = true;
         console.log('[PlayHub] canal ' + channelId + ': conteúdos mais recentes carregados via Invidious (' + videos.length + ').');
       } catch (error) {
         console.warn('[PlayHub] fonte alternativa do canal indisponível para ' + channelId + ':', error.message);
-        if (channelInfo.tabs[selectedTab.key]) {
+        if (channelInfo.tabs[selectedTab.key] || type === 'shorts') {
           feed = await baseChannel[selectedTab.method]();
-          if (type === 'videos') feed = await preferNewestChannelVideos(feed, channelId);
+          if (type === 'videos' && sortBy === 'newest') feed = await preferNewestChannelVideos(feed, channelId);
           videos = normalizeVideos(feed.videos, channelInfo, type);
         }
       }
@@ -692,7 +694,7 @@ async function getChannel(channelId, page, type = 'videos') {
     return { channel: state.channel, videos: [], hasNext: false };
   }
   while (state.pages.length < page && state.usePublicChannelPages && state.pages.length < page) {
-    const nextPage = await fetchNewestChannelPage(channelId, type, state.pages.length + 1, state.publicContinuation || '');
+    const nextPage = await fetchNewestChannelPage(channelId, type, state.pages.length + 1, state.publicContinuation || '', sortBy);
     state.pages.push(nextPage.videos);
     state.publicContinuation = nextPage.continuation;
     if (!nextPage.continuation && nextPage.videos.length < 20) break;
@@ -735,9 +737,11 @@ async function proxyApi(req, res, requestUrl) {
     if (!/^[a-zA-Z0-9_-]{10,64}$/.test(channelId)) return sendJson(res, 400, { error: 'Identificador de canal inválido.' });
     const page = Math.max(1, Math.min(100, Number(requestUrl.searchParams.get('page') || 1) || 1));
     const type = String(requestUrl.searchParams.get('type') || 'videos').toLowerCase();
+    const sort = String(requestUrl.searchParams.get('sort') || 'newest').toLowerCase();
     if (!['videos', 'shorts', 'live'].includes(type)) return sendJson(res, 400, { error: 'Separador de canal inválido.' });
+    if (!['newest', 'popular', 'oldest'].includes(sort)) return sendJson(res, 400, { error: 'Ordenação de canal inválida.' });
     try {
-      const result = await getChannel(channelId, page, type);
+      const result = await getChannel(channelId, page, type, sort);
       return sendJson(res, 200, result, result.hasNext);
     } catch (error) {
       providerStatus = 'temporariamente indisponível';
